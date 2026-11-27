@@ -1,25 +1,49 @@
 {
   "expo": {
-    "name": "datingApp-rn",
-    "slug": "datingApp-rn",
+    "name": "Vantage Dating",
+    "slug": "vantage-dating-rn",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand/logo.png",
     "userInterfaceStyle": "light",
+    "scheme": "com.vantagedating.app",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vantagedating.app.rn"
     },
     "android": {
+      "package": "com.vantagedating.app.rn",
+      "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#5A2D8A",
+        "foregroundImage": "./assets/brand/logo-transparent.png"
       },
-      "predictiveBackGestureEnabled": false
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.vantagedating.com",
+              "pathPrefix": "/auth"
+            },
+            {
+              "scheme": "com.vantagedating.app"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
+    ]
   }
 }
