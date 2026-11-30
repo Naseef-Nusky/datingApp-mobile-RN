@@ -1,0 +1,64 @@
+import { Dimensions, PixelRatio, Platform } from 'react-native';
+
+const BASE_WIDTH = 390; // iPhone 14 / common design width
+
+export type Breakpoint = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+
+export function getWindow() {
+  return Dimensions.get('window');
+}
+
+/** Scale size from design width. */
+export function scale(size: number, width = getWindow().width) {
+  return (width / BASE_WIDTH) * size;
+}
+
+/** Softer scale so type/spacing don't explode on tablets. */
+export function moderateScale(size: number, factor = 0.45, width = getWindow().width) {
+  return size + (scale(size, width) - size) * factor;
+}
+
+export function fontScale(size: number, width = getWindow().width) {
+  const scaled = moderateScale(size, 0.35, width);
+  // Keep readable on accessibility font settings without overflowing layout
+  const maxBump = PixelRatio.getFontScale() > 1.2 ? 1.15 : 1;
+  return Math.round(PixelRatio.roundToNearestPixel(scaled * maxBump));
+}
+
+export function breakpointFor(width = getWindow().width): Breakpoint {
+  if (width < 360) return 'xs';
+  if (width < 400) return 'sm';
+  if (width < 600) return 'md';
+  if (width < 900) return 'lg';
+  return 'xl';
+}
+
+export function discoverColumns(width = getWindow().width) {
+  if (width >= 1000) return 4;
+  if (width >= 700) return 3;
+  return 2;
+}
+
+export function contentMaxWidth(width = getWindow().width) {
+  if (width >= 900) return 720;
+  if (width >= 600) return 560;
+  return width;
+}
+
+export function screenPadding(width = getWindow().width) {
+  const bp = breakpointFor(width);
+  if (bp === 'xs') return 12;
+  if (bp === 'sm') return 16;
+  if (bp === 'md') return 20;
+  if (bp === 'lg') return 24;
+  return 28;
+}
+
+export function isTablet(width = getWindow().width) {
+  return width >= 768 || (Platform.OS === 'ios' && Platform.isPad);
+}
+
+export function heroHeight(width = getWindow().width, height = getWindow().height) {
+  const ratio = width >= 700 ? 0.38 : 0.42;
+  return Math.min(Math.round(height * ratio), width >= 700 ? 420 : 340);
+}

@@ -27,5 +27,9 @@ export const MOBILE_ROUTE_MAP = [
   { path: '/chat/:userId', rn: 'Chat', auth: true },
   { path: '/vip', rn: 'Vip', auth: true },
   { path: '/compose-email', rn: 'ComposeEmail', auth: true },
+  { path: '/settings', rn: 'Settings', auth: true },
+  { path: '/presents', rn: 'Presents', auth: true },
+  { path: '/credits', rn: 'Credits', auth: true },
+  { path: '/inbox/email/:emailId', rn: 'EmailDetail', auth: true },
   { path: '/account', rn: 'Account', auth: true },
 ] as const;

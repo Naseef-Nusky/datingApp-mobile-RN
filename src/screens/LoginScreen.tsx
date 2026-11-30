@@ -15,12 +15,14 @@ import { API_BASE_URL, toMobileApiPath } from '../config';
 import type { AuthStackParamList } from '../navigation/types';
 import { Logo } from '../components/Logo';
 import { BrandButton } from '../components/BrandButton';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors } from '../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
   const { login } = useAuth();
+  const layout = useResponsiveLayout();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -42,12 +44,12 @@ export function LoginScreen({ navigation }: Props) {
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingHorizontal: layout.pad }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.card}>
-        <Logo height={44} style={styles.logo} />
-        <Text style={styles.brand}>Sign in</Text>
+      <View style={[styles.card, { maxWidth: Math.min(layout.maxWidth, 440), width: '100%', alignSelf: 'center' }]}>
+        <Logo height={layout.isCompact ? 40 : 44} style={styles.logo} />
+        <Text style={[styles.brand, { fontSize: layout.font.title }]}>Sign in</Text>
         <Text style={styles.sub}>Password login for Vantage Dating</Text>
 
         <TextInput
@@ -94,7 +96,7 @@ export function LoginScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 20 },
+  root: { flex: 1, backgroundColor: colors.bg, justifyContent: 'center' },
   card: {
     backgroundColor: colors.card,
     borderRadius: 16,
@@ -103,7 +105,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   logo: { marginBottom: 12 },
-  brand: { fontSize: 28, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  brand: { fontWeight: '800', color: colors.text, textAlign: 'center' },
   sub: { marginTop: 6, marginBottom: 20, color: colors.muted, fontSize: 13, textAlign: 'center' },
   input: {
     borderWidth: 1,

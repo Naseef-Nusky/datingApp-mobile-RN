@@ -13,11 +13,14 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
+import { getAppSocket, joinUserRoom } from '../api/socket';
 import { AiBadge } from '../components/AiBadge';
 import { AppIcon } from '../components/AppIcon';
 import { colors } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Chat'>;
 
@@ -32,6 +35,8 @@ type ChatMessage = {
 export function ChatScreen({ route, navigation }: Props) {
   const { userId, name: nameParam, isAiCompanion } = route.params;
   const { user } = useAuth();
+  const layout = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -80,9 +85,31 @@ export function ChatScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
-  }, [load]);
+    const poll = setInterval(load, 8000);
+    let cancelled = false;
+
+    (async () => {
+      if (!user?.id) return;
+      try {
+        const s = await getAppSocket();
+        if (cancelled) return;
+        joinUserRoom(String(user.id));
+        const onMsg = () => load();
+        s.on('connect', () => joinUserRoom(String(user.id)));
+        s.on('new-message', onMsg);
+      } catch {
+        /* polling fallback */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      getAppSocket()
+        .then((s) => s.off('new-message'))
+        .catch(() => {});
+    };
+  }, [load, user?.id]);
 
   const send = async () => {
     const content = text.trim();
@@ -116,7 +143,7 @@ export function ChatScreen({ route, navigation }: Props) {
     <KeyboardAvoidingView
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={88}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 + Math.max(insets.top, 0) : 0}
     >
       {isAiCompanion && (
         <View style={styles.banner}>
@@ -149,9 +176,17 @@ export function ChatScreen({ route, navigation }: Props) {
         }}
       />
 
-      <View style={styles.composer}>
+      <View
+        style={[
+          styles.composer,
+          {
+            paddingBottom: Math.max(insets.bottom, 10),
+            paddingHorizontal: layout.pad,
+          },
+        ]}
+      >
         <TextInput
-          style={styles.input}
+          style={[styles.input, { fontSize: layout.font.md }]}
           placeholder="Message…"
           placeholderTextColor={colors.muted}
           value={text}

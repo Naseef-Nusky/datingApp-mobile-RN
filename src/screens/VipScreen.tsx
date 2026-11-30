@@ -12,8 +12,20 @@ import {
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import { api } from '../api/client';
+import { AppIcon } from '../components/AppIcon';
+import { BrandButton } from '../components/BrandButton';
+import { navigateApp } from '../navigation/navigateApp';
 import { photoUrl, type Profile } from '../types';
-import { colors } from '../theme';
+import { colors, radii, spacing } from '../theme';
+
+function formatDate(iso?: string) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 export function VipScreen() {
   const navigation = useNavigation<any>();
@@ -52,21 +64,54 @@ export function VipScreen() {
     );
   }
 
+  const required = progress?.creditsRequired ?? 160;
+  const spent = progress?.creditsSpentLast30Days ?? 0;
+  const percent = required > 0 ? Math.min(100, (spent / required) * 100) : 0;
+  const vipActive = Boolean(progress?.vipActive);
+
   return (
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.brand} />}
     >
-      <Text style={styles.title}>VIP</Text>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Your progress</Text>
-        <Text style={styles.meta}>
-          {progress
-            ? JSON.stringify(progress, null, 0).slice(0, 280)
-            : 'VIP progress unavailable'}
-        </Text>
+      <View style={styles.heroCard}>
+        <View style={styles.heroTop}>
+          <AppIcon name="diamond" size={22} color="#D97706" />
+          <Text style={styles.title}>{vipActive ? 'VIP member' : 'Become VIP'}</Text>
+        </View>
+        {!!error && <Text style={styles.error}>{error}</Text>}
+
+        {!vipActive ? (
+          <>
+            <View style={styles.barTrack}>
+              <View style={[styles.barFill, { width: `${percent}%` }]} />
+            </View>
+            <Text style={styles.meta}>
+              {spent} / {required} credits in the last 30 days
+            </Text>
+            <Text style={styles.hint}>
+              Spend {progress?.remainingToVip ?? Math.max(0, required - spent)} more credits
+              {progress?.deadlineDate ? ` by ${formatDate(progress.deadlineDate)}` : ''} to unlock VIP.
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.hint}>You have VIP status. Enjoy featured profiles and perks.</Text>
+        )}
+
+        <BrandButton
+          title="Browse Discover"
+          icon="heart"
+          style={{ marginTop: 14 }}
+          onPress={() => navigateApp(navigation, 'Discover')}
+        />
+        <BrandButton
+          title="Buy credits"
+          icon="money"
+          variant="secondary"
+          style={{ marginTop: 10 }}
+          onPress={() => navigateApp(navigation, 'Credits')}
+        />
       </View>
 
       <Text style={styles.section}>Featured profiles</Text>
@@ -107,22 +152,36 @@ export function VipScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 40 },
+  content: { padding: spacing.screen, paddingBottom: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 26, fontWeight: '800', color: colors.text, marginBottom: 12 },
-  card: {
+  heroCard: {
     backgroundColor: colors.card,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    padding: 16,
     marginBottom: 18,
   },
-  cardTitle: { fontWeight: '700', marginBottom: 8, color: colors.text },
-  meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  section: { fontWeight: '700', fontSize: 16, marginBottom: 10, color: colors.text },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  title: { fontSize: 22, fontWeight: '800', color: colors.text },
+  barTrack: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.bgMuted,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  barFill: { height: '100%', backgroundColor: '#D97706' },
+  meta: { color: colors.muted, fontSize: 13 },
+  hint: { color: colors.text, fontSize: 13, marginTop: 8, lineHeight: 18 },
+  section: { fontWeight: '800', color: colors.text, marginBottom: 10, fontSize: 16 },
   tile: { width: 110, marginRight: 10 },
-  tileImg: { width: 110, height: 140, borderRadius: 12, backgroundColor: colors.brandSoft },
+  tileImg: {
+    width: 110,
+    height: 140,
+    borderRadius: 12,
+    backgroundColor: colors.brandSoft,
+  },
   fallback: { alignItems: 'center', justifyContent: 'center' },
   tileName: { marginTop: 6, fontWeight: '600', color: colors.text },
   error: { color: colors.danger, marginBottom: 8 },

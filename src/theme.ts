@@ -63,3 +63,14 @@ export const navTheme = {
   },
   tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const },
 };
+
+/** Build tab bar style with device safe-area + compact phones. */
+export function tabBarStyleFor(bottomInset: number, compact?: boolean) {
+  const padBottom = Math.max(bottomInset, compact ? 4 : 6);
+  return {
+    ...navTheme.tabBarStyle,
+    height: (compact ? 50 : 52) + padBottom,
+    paddingBottom: padBottom,
+    paddingTop: compact ? 2 : 4,
+  };
+}

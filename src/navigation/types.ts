@@ -23,13 +23,17 @@ export type AuthStackParamList = {
 };
 
 export type AppStackParamList = {
-  MainTabs: undefined;
+  MainTabs: { screen?: keyof MainTabParamList; params?: object } | undefined;
   CompleteProfile: undefined;
-  Profile: { userId: string };
+  Profile: { userId: string; openChat?: boolean };
   MyProfile: undefined;
   Chat: { userId: string; name?: string; isAiCompanion?: boolean };
   Vip: undefined;
   ComposeEmail: { receiverId?: string; name?: string } | undefined;
+  Settings: undefined;
+  Presents: { receiverId?: string; name?: string } | undefined;
+  Credits: undefined;
+  EmailDetail: { emailId: string };
   Help: undefined;
   Terms: undefined;
   Privacy: undefined;
@@ -40,9 +44,9 @@ export type AppStackParamList = {
 };
 
 export type MainTabParamList = {
-  Discover: undefined; // /dashboard
+  Discover: { openMingle?: boolean } | undefined; // /dashboard
   Inbox: undefined; // /inbox
-  Account: undefined; // account hub → my profile / vip / help
+  Account: undefined; // account hub (frontend ProfileDropdown parity)
 };
 
 /** @deprecated use AppStackParamList */

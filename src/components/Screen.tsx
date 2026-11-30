@@ -1,30 +1,65 @@
-import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, spacing } from '../theme';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
+import { colors } from '../theme';
 
 type Props = {
   children: React.ReactNode;
   scroll?: boolean;
+  /** Extra bottom padding for tab screens */
+  tabSafe?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-export function Screen({ children, scroll, style, contentStyle }: Props) {
+/** Responsive page shell — centers content on large phones/tablets. */
+export function Screen({ children, scroll, tabSafe, style, contentStyle }: Props) {
+  const layout = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
+  const bottomPad = (tabSafe ? layout.tabBarHeight : 24) + Math.max(insets.bottom, 0);
+
+  const shell = [
+    styles.content,
+    {
+      paddingHorizontal: layout.pad,
+      paddingBottom: bottomPad,
+      maxWidth: layout.maxWidth,
+      width: '100%' as const,
+      alignSelf: 'center' as const,
+    },
+    contentStyle,
+  ];
+
   if (scroll) {
     return (
       <ScrollView
         style={[styles.root, style]}
-        contentContainerStyle={[styles.content, contentStyle]}
+        contentContainerStyle={shell}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         {children}
       </ScrollView>
     );
   }
-  return <View style={[styles.root, styles.fill, style]}>{children}</View>;
+
+  return (
+    <View style={[styles.root, styles.fill, { paddingHorizontal: layout.pad }, style]}>
+      <View style={{ flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' }}>
+        {children}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  fill: { padding: spacing.screen },
-  content: { padding: spacing.screen, paddingBottom: 40, flexGrow: 1 },
+  fill: { flex: 1 },
+  content: { flexGrow: 1 },
 });

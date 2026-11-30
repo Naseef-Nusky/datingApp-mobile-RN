@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
@@ -21,12 +22,17 @@ import { MyProfileScreen } from '../screens/MyProfileScreen';
 import { ChatScreen } from '../screens/ChatScreen';
 import { VipScreen } from '../screens/VipScreen';
 import { ComposeEmailScreen } from '../screens/ComposeEmailScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { PresentsScreen } from '../screens/PresentsScreen';
+import { EmailDetailScreen } from '../screens/EmailDetailScreen';
+import { CreditsScreen } from '../screens/CreditsScreen';
 import { LegalScreen } from '../screens/legal/LegalScreen';
 import { AppIcon, tabIcons } from '../components/AppIcon';
 import { TabHeaderLogo } from '../components/TabHeaderLogo';
 import { linking } from './linking';
 import type { AuthStackParamList, AppStackParamList, MainTabParamList } from './types';
-import { colors, navTheme } from '../theme';
+import { colors, navTheme, tabBarStyleFor } from '../theme';
+import { fontScale } from '../utils/responsive';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const AppStack = createNativeStackNavigator<AppStackParamList>();
@@ -45,18 +51,26 @@ const stackScreenOptions = {
 };
 
 function MainTabs() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
+  const iconSize = compact ? 20 : 22;
+
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
         ...stackScreenOptions,
         tabBarActiveTintColor: navTheme.tabBarActiveTintColor,
         tabBarInactiveTintColor: navTheme.tabBarInactiveTintColor,
-        tabBarStyle: navTheme.tabBarStyle,
-        tabBarLabelStyle: navTheme.tabBarLabelStyle,
+        tabBarStyle: tabBarStyleFor(insets.bottom, compact),
+        tabBarLabelStyle: {
+          ...navTheme.tabBarLabelStyle,
+          fontSize: fontScale(compact ? 10 : 11, width),
+        },
         headerLeft: () => <TabHeaderLogo />,
-        tabBarIcon: ({ color, size }) => {
+        tabBarIcon: ({ color }) => {
           const name = tabIcons[route.name as keyof typeof tabIcons] || 'circle';
-          return <AppIcon name={name} size={size ?? 22} color={color} />;
+          return <AppIcon name={name} size={iconSize} color={color} />;
         },
       })}
     >
@@ -119,6 +133,10 @@ function AppNavigator({ needsCompleteProfile }: { needsCompleteProfile: boolean 
       <AppStack.Screen name="Chat" component={ChatScreen} />
       <AppStack.Screen name="Vip" component={VipScreen} options={{ title: 'VIP' }} />
       <AppStack.Screen name="ComposeEmail" component={ComposeEmailScreen} options={{ title: 'Compose email' }} />
+      <AppStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
+      <AppStack.Screen name="Presents" component={PresentsScreen} options={{ title: 'Presents' }} />
+      <AppStack.Screen name="Credits" component={CreditsScreen} options={{ title: 'Credits' }} />
+      <AppStack.Screen name="EmailDetail" component={EmailDetailScreen} options={{ title: 'Email' }} />
       <AppStack.Screen name="StripeReturn" component={StripeReturnScreen} options={{ title: 'Payment' }} />
       <AppStack.Screen name="Help" children={() => <LegalRoute kind="Help" />} options={{ title: 'Help' }} />
       <AppStack.Screen name="Terms" children={() => <LegalRoute kind="Terms" />} options={{ title: 'Terms' }} />
