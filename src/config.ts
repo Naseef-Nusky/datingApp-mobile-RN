@@ -1,7 +1,14 @@
-export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5001').replace(
+/** Default: -datingApp-backend-mobile (PORT=5002). Override via EXPO_PUBLIC_API_URL. */
+export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5002').replace(
   /\/$/,
   ''
 );
+/** Public website (Terms, Privacy, etc.) — same as frontend. */
+export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL || 'https://vantagedating.com').replace(
+  /\/$/,
+  ''
+);
+export const SUPPORT_EMAIL = 'support@vantagedating.com';
 export const MOBILE_API_PREFIX = '/api/mobile';
 
 export function toMobileApiPath(path: string) {

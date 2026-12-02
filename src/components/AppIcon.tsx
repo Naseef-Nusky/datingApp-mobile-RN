@@ -15,8 +15,9 @@ export function AppIcon({ name, size = 20, color = colors.brand }: Props) {
   return <FontAwesome name={name} size={size} color={color} />;
 }
 
-export const tabIcons: Record<'Discover' | 'Inbox' | 'Account', AppIconName> = {
+export const tabIcons: Record<'Discover' | 'Chats' | 'Emails' | 'Account', AppIconName> = {
   Discover: 'heart',
-  Inbox: 'envelope',
+  Chats: 'comments',
+  Emails: 'envelope',
   Account: 'user',
 };

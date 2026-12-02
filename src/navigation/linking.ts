@@ -30,7 +30,8 @@ export const linking: LinkingOptions<any> = {
       MainTabs: {
         screens: {
           Discover: 'dashboard',
-          Inbox: 'inbox',
+          Chats: 'inbox',
+          Emails: 'emails',
           Account: 'account',
         },
       },
@@ -96,7 +97,7 @@ export const linking: LinkingOptions<any> = {
 
     inject('LoginCallback', ['token']);
     inject('GoogleCallback', ['token', 'email', 'error', 'login_link_sent', 'openCompleteProfile']);
-    inject('StripeReturn', ['upgrade', 'refill']);
+    inject('StripeReturn', ['upgrade', 'refill', 'session_id', 'sessionId']);
     inject('CheckEmail', ['email']);
 
     return state;

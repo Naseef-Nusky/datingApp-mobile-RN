@@ -32,6 +32,7 @@ type Props = NativeStackScreenProps<AppStackParamList, 'Presents'>;
 export function PresentsScreen({ route, navigation }: Props) {
   const receiverId = route.params?.receiverId;
   const receiverName = route.params?.name;
+  const highlightGiftId = route.params?.giftId ? String(route.params.giftId) : null;
   const [tab, setTab] = useState<TabKey>(receiverId ? 'shop' : 'shop');
   const [items, setItems] = useState<GiftItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,9 +147,10 @@ export function PresentsScreen({ route, navigation }: Props) {
             const cost = item.creditCost ?? (item as any).creditsUsed;
             const img = item.imageUrl || (item as any).giftItem?.imageUrl;
             const canSend = tab === 'shop' && Boolean(receiverId && item.id);
+            const highlighted = Boolean(highlightGiftId && String(item.id) === highlightGiftId);
             return (
               <Pressable
-                style={styles.card}
+                style={[styles.card, highlighted && styles.cardHighlight]}
                 onPress={() => (canSend ? sendGift(item) : undefined)}
                 disabled={Boolean(sendingId)}
               >
@@ -225,6 +227,10 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
     alignItems: 'center',
+  },
+  cardHighlight: {
+    borderColor: colors.brand,
+    backgroundColor: colors.brandSoft,
   },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: colors.brandSoft },
   thumbFallback: { alignItems: 'center', justifyContent: 'center' },

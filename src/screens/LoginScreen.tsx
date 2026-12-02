@@ -11,6 +11,8 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as WebBrowser from 'expo-web-browser';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { AppleSignInButton } from '../components/AppleSignInButton';
 import { API_BASE_URL, toMobileApiPath } from '../config';
 import type { AuthStackParamList } from '../navigation/types';
 import { Logo } from '../components/Logo';
@@ -22,6 +24,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
   const { login } = useAuth();
+  const { t } = useLanguage();
   const layout = useResponsiveLayout();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +36,7 @@ export function LoginScreen({ navigation }: Props) {
     setBusy(true);
     const result = await login(email.trim(), password);
     setBusy(false);
-    if (!result.ok) setError(result.message || 'Login failed');
+    if (!result.ok) setError(result.message || t('auth.loginFailed', 'Login failed'));
   };
 
   const google = async () => {
@@ -49,14 +52,14 @@ export function LoginScreen({ navigation }: Props) {
     >
       <View style={[styles.card, { maxWidth: Math.min(layout.maxWidth, 440), width: '100%', alignSelf: 'center' }]}>
         <Logo height={layout.isCompact ? 40 : 44} style={styles.logo} />
-        <Text style={[styles.brand, { fontSize: layout.font.title }]}>Sign in</Text>
-        <Text style={styles.sub}>Password login for Vantage Dating</Text>
+        <Text style={[styles.brand, { fontSize: layout.font.title }]}>{t('pages.login.title', 'Sign in')}</Text>
+        <Text style={styles.sub}>{t('pages.login.subtitle', 'Password login for Vantage Dating')}</Text>
 
         <TextInput
           style={styles.input}
           autoCapitalize="none"
           keyboardType="email-address"
-          placeholder="Email"
+          placeholder={t('pages.login.email', 'Email')}
           placeholderTextColor={colors.muted}
           value={email}
           onChangeText={setEmail}
@@ -64,7 +67,7 @@ export function LoginScreen({ navigation }: Props) {
         <TextInput
           style={styles.input}
           secureTextEntry
-          placeholder="Password"
+          placeholder={t('pages.login.password', 'Password')}
           placeholderTextColor={colors.muted}
           value={password}
           onChangeText={setPassword}
@@ -72,23 +75,24 @@ export function LoginScreen({ navigation }: Props) {
 
         {!!error && <Text style={styles.error}>{error}</Text>}
 
-        <BrandButton title="Sign in" onPress={onSubmit} busy={busy} />
+        <BrandButton title={t('pages.login.submit', 'Sign in')} onPress={onSubmit} busy={busy} />
 
         <BrandButton
-          title="Continue with Google"
+          title={t('pages.login.signInWithGoogle', 'Continue with Google')}
           variant="secondary"
           style={styles.secondary}
           onPress={google}
         />
+        <AppleSignInButton onError={setError} />
 
         <Pressable onPress={() => navigation.navigate('SignupEmail')}>
-          <Text style={styles.link}>Email login link</Text>
+          <Text style={styles.link}>{t('landing.signInWithoutPassword', 'Email login link')}</Text>
         </Pressable>
         <Pressable onPress={() => navigation.navigate('Register')}>
-          <Text style={styles.link}>Create account</Text>
+          <Text style={styles.link}>{t('auth.createAccount', 'Create account')}</Text>
         </Pressable>
         <Pressable onPress={() => navigation.navigate('Welcome')}>
-          <Text style={styles.linkMuted}>Back</Text>
+          <Text style={styles.linkMuted}>{t('common.back', 'Back')}</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>

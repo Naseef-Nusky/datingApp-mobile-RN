@@ -1,66 +1,36 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-  Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { BrandButton } from '../components/BrandButton';
+import { RegistrationWizard } from '../components/RegistrationWizard';
+import type { Profile } from '../types';
 import { colors } from '../theme';
 
 export function CompleteProfileScreen() {
   const { refreshMe, logout } = useAuth();
   const navigation = useNavigation<any>();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    firstName: '',
-    age: '25',
-    gender: 'female',
-    bio: '',
-  });
+  const [error, setError] = useState('');
 
   useEffect(() => {
     api
       .get('/api/profiles/me')
-      .then((res) => {
-        const p = res.data;
-        if (p) {
-          setForm({
-            firstName: p.firstName || '',
-            age: String(p.age || 25),
-            gender: p.gender || 'female',
-            bio: p.bio || '',
-          });
+      .then((res) => setProfile(res.data || null))
+      .catch((err) => {
+        if (err?.response?.status === 404) {
+          setProfile(null);
+          return;
         }
+        setError(err?.response?.data?.message || 'Failed to load profile');
       })
-      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const save = async () => {
-    setBusy(true);
-    try {
-      await api.put('/api/profiles/me', {
-        firstName: form.firstName.trim(),
-        age: Number(form.age),
-        gender: form.gender,
-        bio: form.bio.trim(),
-      });
-      await api.put('/api/auth/me/registration-complete');
-      await refreshMe();
-    } catch (e: any) {
-      Alert.alert('Error', e?.response?.data?.message || 'Could not save profile');
-    } finally {
-      setBusy(false);
-    }
+  const handleComplete = async () => {
+    await refreshMe();
+    navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
   };
 
   if (loading) {
@@ -71,82 +41,38 @@ export function CompleteProfileScreen() {
     );
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Complete your profile</Text>
-      <Text style={styles.sub}>Tell people a bit about you to continue.</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="First name"
-        placeholderTextColor={colors.muted}
-        value={form.firstName}
-        onChangeText={(v) => setForm((p) => ({ ...p, firstName: v }))}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Age"
-        keyboardType="number-pad"
-        placeholderTextColor={colors.muted}
-        value={form.age}
-        onChangeText={(v) => setForm((p) => ({ ...p, age: v }))}
-      />
-      <View style={styles.genderRow}>
-        {['female', 'male'].map((g) => (
-          <Pressable
-            key={g}
-            style={[styles.genderBtn, form.gender === g && styles.genderActive]}
-            onPress={() => setForm((p) => ({ ...p, gender: g }))}
-          >
-            <Text style={[styles.genderText, form.gender === g && { color: '#fff' }]}>{g}</Text>
-          </Pressable>
-        ))}
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>{error}</Text>
+        <Pressable onPress={() => navigation.navigate('MainTabs')}>
+          <Text style={styles.link}>Go to Discover</Text>
+        </Pressable>
+        <Pressable onPress={logout} style={{ marginTop: 12 }}>
+          <Text style={styles.linkMuted}>Sign out</Text>
+        </Pressable>
       </View>
-      <TextInput
-        style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
-        placeholder="Bio"
-        multiline
-        placeholderTextColor={colors.muted}
-        value={form.bio}
-        onChangeText={(v) => setForm((p) => ({ ...p, bio: v }))}
-      />
-      <BrandButton title="Continue" onPress={save} busy={busy} style={{ marginTop: 8 }} />
-      <Pressable style={styles.linkBtn} onPress={() => navigation.navigate('Help')}>
-        <Text style={styles.link}>Help & policies</Text>
-      </Pressable>
-      <Pressable style={styles.linkBtn} onPress={logout}>
-        <Text style={styles.linkMuted}>Sign out</Text>
-      </Pressable>
-    </ScrollView>
+    );
+  }
+
+  return (
+    <RegistrationWizard
+      completeProfileOnly
+      initialProfile={profile}
+      onComplete={handleComplete}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  root: { padding: 20, backgroundColor: colors.bg, flexGrow: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  sub: { color: colors.muted, marginBottom: 16, marginTop: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 10,
-    backgroundColor: '#fff',
-    color: colors.text,
-  },
-  genderRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  genderBtn: {
+  center: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    justifyContent: 'center',
+    backgroundColor: colors.bg,
+    padding: 20,
   },
-  genderActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  genderText: { fontWeight: '600', color: colors.text, textTransform: 'capitalize' },
-  linkBtn: { marginTop: 16, alignItems: 'center' },
-  link: { color: colors.brand, fontWeight: '600' },
+  error: { color: colors.danger, marginBottom: 12, textAlign: 'center' },
+  link: { color: colors.brand, fontWeight: '700' },
   linkMuted: { color: colors.muted, fontWeight: '600' },
 });

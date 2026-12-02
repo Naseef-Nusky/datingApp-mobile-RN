@@ -9,11 +9,12 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { AppIcon } from '../components/AppIcon';
 import { colors, radii, spacing } from '../theme';
+import { hasActiveSubscription } from '../utils/subscription';
+import { openStripeCheckout } from '../utils/stripeCheckout';
 
 type SubPack = {
   plan: string;
@@ -45,6 +46,8 @@ export function CreditsScreen() {
   const [title, setTitle] = useState('Subscribe to a Monthly Credit Pack');
   const [error, setError] = useState('');
 
+  const subscribed = hasActiveSubscription(user);
+
   const load = useCallback(async () => {
     setError('');
     try {
@@ -75,29 +78,16 @@ export function CreditsScreen() {
     load();
   }, [load]);
 
-  const openCheckout = async (
-    url?: string,
-    sessionId?: string,
-    flow: 'upgrade' | 'refill' = 'upgrade'
-  ) => {
-    if (!url) {
-      Alert.alert('Payment', 'Could not start checkout.');
+  const handleCheckoutResult = async (result: Awaited<ReturnType<typeof openStripeCheckout>>) => {
+    await refreshMe();
+    if (result.ok) {
+      Alert.alert('Payment', result.message);
       return;
     }
-    await WebBrowser.openBrowserAsync(url);
-    // Stripe success often lands on the web site; confirm against our API with the session id.
-    if (sessionId) {
-      try {
-        if (flow === 'upgrade') {
-          await api.post('/api/credits/confirm-payment', { session_id: sessionId });
-        } else {
-          await api.post('/api/credits/confirm-refill-payment', { session_id: sessionId });
-        }
-      } catch {
-        /* cancelled checkout or not paid yet */
-      }
+    if (result.cancelled) return;
+    if (result.message) {
+      Alert.alert('Payment', result.message);
     }
-    await refreshMe();
   };
 
   const buySubscription = async (plan: string) => {
@@ -108,7 +98,11 @@ export function CreditsScreen() {
         platform: 'mobile',
         returnPath: '/stripe-return',
       });
-      await openCheckout(data?.url, data?.sessionId, 'upgrade');
+      const result = await openStripeCheckout(data?.url, {
+        sessionId: data?.sessionId,
+        kind: 'upgrade',
+      });
+      await handleCheckoutResult(result);
     } catch (e: any) {
       Alert.alert('Subscribe', e?.response?.data?.message || 'Checkout failed');
     } finally {
@@ -125,7 +119,11 @@ export function CreditsScreen() {
         platform: 'mobile',
         returnPath: '/stripe-return',
       });
-      await openCheckout(data?.url, data?.sessionId, 'refill');
+      const result = await openStripeCheckout(data?.url, {
+        sessionId: data?.sessionId,
+        kind: 'refill',
+      });
+      await handleCheckoutResult(result);
     } catch (e: any) {
       Alert.alert('Refill', e?.response?.data?.message || 'Checkout failed');
     } finally {
@@ -152,61 +150,70 @@ export function CreditsScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.balanceLabel}>Your balance</Text>
           <Text style={styles.balanceValue}>{user?.credits ?? 0} credits</Text>
+          {subscribed && user?.subscriptionPlan ? (
+            <Text style={styles.planMeta}>Plan: {user.subscriptionPlan}</Text>
+          ) : null}
         </View>
       </View>
 
       {!!error && <Text style={styles.error}>{error}</Text>}
 
-      <Text style={styles.section}>{title}</Text>
-      {subPacks.map((pack) => (
-        <Pressable
-          key={pack.plan}
-          style={styles.pack}
-          disabled={Boolean(busy)}
-          onPress={() => buySubscription(pack.plan)}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={styles.packTitle}>{pack.creditsLabel || pack.plan}</Text>
-            <Text style={styles.packPrice}>
-              ${pack.price}
-              {pack.wasPrice ? (
-                <Text style={styles.was}>  was ${pack.wasPrice}</Text>
-              ) : null}
-            </Text>
-            {pack.save ? <Text style={styles.save}>{pack.save}</Text> : null}
-          </View>
-          {busy === `sub-${pack.plan}` ? (
-            <ActivityIndicator color={colors.brand} />
-          ) : (
-            <Text style={styles.cta}>Subscribe</Text>
-          )}
-        </Pressable>
-      ))}
-
-      <Text style={styles.section}>One-time refill packs</Text>
-      {refillPacks.length === 0 ? (
-        <Text style={styles.meta}>No refill packs available right now.</Text>
+      {!subscribed ? (
+        <>
+          <Text style={styles.section}>{title}</Text>
+          {subPacks.map((pack) => (
+            <Pressable
+              key={pack.plan}
+              style={styles.pack}
+              disabled={Boolean(busy)}
+              onPress={() => buySubscription(pack.plan)}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.packTitle}>{pack.creditsLabel || pack.plan}</Text>
+                <Text style={styles.packPrice}>
+                  ${pack.price}
+                  {pack.wasPrice ? (
+                    <Text style={styles.was}>  was ${pack.wasPrice}</Text>
+                  ) : null}
+                </Text>
+                {pack.save ? <Text style={styles.save}>{pack.save}</Text> : null}
+              </View>
+              {busy === `sub-${pack.plan}` ? (
+                <ActivityIndicator color={colors.brand} />
+              ) : (
+                <Text style={styles.cta}>Subscribe</Text>
+              )}
+            </Pressable>
+          ))}
+        </>
       ) : (
-        refillPacks.map((pack, i) => (
-          <Pressable
-            key={String(pack.id || i)}
-            style={styles.pack}
-            disabled={Boolean(busy)}
-            onPress={() => buyRefill(pack)}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.packTitle}>
-                {pack.label || `${pack.credits} Credits`}
-              </Text>
-              <Text style={styles.packPrice}>${pack.price}</Text>
-            </View>
-            {busy === `refill-${pack.id}` ? (
-              <ActivityIndicator color={colors.brand} />
-            ) : (
-              <Text style={styles.cta}>Buy</Text>
-            )}
-          </Pressable>
-        ))
+        <>
+          <Text style={styles.section}>One-time refill packs</Text>
+          {refillPacks.length === 0 ? (
+            <Text style={styles.meta}>No refill packs available right now.</Text>
+          ) : (
+            refillPacks.map((pack, i) => (
+              <Pressable
+                key={String(pack.id || i)}
+                style={styles.pack}
+                disabled={Boolean(busy)}
+                onPress={() => buyRefill(pack)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.packTitle}>
+                    {pack.label || `${pack.credits} Credits`}
+                  </Text>
+                  <Text style={styles.packPrice}>${pack.price}</Text>
+                </View>
+                {busy === `refill-${pack.id}` ? (
+                  <ActivityIndicator color={colors.brand} />
+                ) : (
+                  <Text style={styles.cta}>Buy</Text>
+                )}
+              </Pressable>
+            ))
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -227,6 +234,7 @@ const styles = StyleSheet.create({
   },
   balanceLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   balanceValue: { color: colors.brand, fontSize: 20, fontWeight: '800' },
+  planMeta: { color: colors.muted, fontSize: 12, marginTop: 2, textTransform: 'capitalize' },
   section: {
     color: colors.text,
     fontWeight: '800',

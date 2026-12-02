@@ -7,17 +7,27 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
-  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { api } from '../api/client';
-import { AiBadge } from '../components/AiBadge';
+import { useLanguage } from '../context/LanguageContext';
 import { AppIcon } from '../components/AppIcon';
+import { LetsMingleModal } from '../components/LetsMingleModal';
+import { SearchFilterModal } from '../components/SearchFilterModal';
+import { StoriesCarousel } from '../components/StoriesCarousel';
+import { TodayIAmModal, TodayStatusIcon, todayStatusLabel } from '../components/TodayIAmModal';
+import {
+  EMPTY_BROWSE_FILTERS,
+  buildBrowseParams,
+  cloneBrowseFilters,
+  countActiveFilters,
+  type BrowseFilters,
+} from '../utils/browseFilters';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
-import { isAiCompanion, photoUrl, type Profile } from '../types';
+import { photoUrl, type Profile } from '../types';
 import { colors } from '../theme';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 
@@ -25,58 +35,98 @@ export function DiscoverScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<MainTabParamList, 'Discover'>>();
   const layout = useResponsiveLayout();
+  const { t } = useLanguage();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [mingleBanner, setMingleBanner] = useState(false);
+  const [filters, setFilters] = useState<BrowseFilters>(EMPTY_BROWSE_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showMingle, setShowMingle] = useState(false);
+  const [showToday, setShowToday] = useState(false);
+  const [todayStatus, setTodayStatus] = useState<string | null>(null);
+  const activeFilters = countActiveFilters(filters);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const { data } = await api.get('/api/profiles', { params: { page: 1, limit: 40 } });
-      setProfiles(data?.profiles || []);
+      // Same query contract as Cap Dashboard.fetchProfiles (gender, minAge, maxAge, city, …).
+      // Cap uses limit=1000 (no load-more UI).
+      const { data } = await api.get('/api/profiles', {
+        params: buildBrowseParams(filters, { page: 1, limit: 1000 }),
+      });
+      const list = Array.isArray(data?.profiles) ? data.profiles : Array.isArray(data) ? data : [];
+      setProfiles(list);
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Failed to load profiles');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
+    setLoading(true);
     load();
   }, [load]);
 
   useEffect(() => {
+    api
+      .get('/api/profiles/me')
+      .then(({ data }) => setTodayStatus(data?.todayStatus || null))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (!route.params?.openMingle) return;
-    setMingleBanner(true);
-    Alert.alert(
-      "Let's mingle",
-      'Pick someone below and open their profile to say hi — same flow as the dating site.',
-      [{ text: 'OK' }]
-    );
+    setShowMingle(true);
     navigation.setParams({ openMingle: undefined } as never);
   }, [route.params?.openMingle, navigation]);
-
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
-      </View>
-    );
-  }
 
   const cols = layout.columns;
 
   return (
     <View style={styles.root}>
-      {mingleBanner ? (
-        <Pressable style={[styles.mingleBanner, { paddingHorizontal: layout.pad }]} onPress={() => setMingleBanner(false)}>
-          <AppIcon name="heart" size={14} color={colors.brand} />
-          <Text style={[styles.mingleText, { fontSize: layout.font.sm }]}>
-            Mingle mode — tap a profile to start chatting
+      <View style={[styles.toolbar, { paddingHorizontal: layout.pad }]}>
+        <Pressable
+          style={[styles.iconBtn, activeFilters > 0 && styles.toolBtnActive]}
+          onPress={() => setShowFilters(true)}
+          accessibilityLabel={t('dashboard.filters', 'Filters')}
+        >
+          <AppIcon name="sliders" size={16} color={activeFilters > 0 ? colors.white : colors.brand} />
+          {activeFilters > 0 ? (
+            <View style={styles.filterBadge}>
+              <Text style={styles.filterBadgeText}>{activeFilters}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        {activeFilters > 0 ? (
+          <Pressable
+            style={styles.iconBtn}
+            onPress={() => setFilters(cloneBrowseFilters(EMPTY_BROWSE_FILTERS))}
+            accessibilityLabel={t('dashboard.clearFilters', 'Clear')}
+          >
+            <AppIcon name="times" size={14} color={colors.muted} />
+          </Pressable>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Pressable
+          style={[styles.toolBtn, !!todayStatus && styles.toolBtnActive]}
+          onPress={() => setShowToday(true)}
+        >
+          <TodayStatusIcon
+            status={todayStatus || 'flirty'}
+            size={15}
+            color={todayStatus ? colors.white : colors.brand}
+          />
+          <Text style={[styles.toolText, !!todayStatus && { color: colors.white }]} numberOfLines={1}>
+            {todayStatusLabel(todayStatus) || t('dashboard.todayIAm', 'Today I am')}
           </Text>
         </Pressable>
-      ) : null}
+        <Pressable style={styles.toolBtn} onPress={() => setShowMingle(true)}>
+          <AppIcon name="heart" size={14} color={colors.brand} />
+          <Text style={styles.toolText}>{t('nav.letsMingle', 'Let’s mingle')}</Text>
+        </Pressable>
+      </View>
+      <StoriesCarousel />
       {!!error && <Text style={[styles.error, { paddingHorizontal: layout.pad }]}>{error}</Text>}
       <FlatList
         key={`cols-${cols}`}
@@ -93,10 +143,15 @@ export function DiscoverScreen() {
           width: layout.isTablet ? '100%' : undefined,
         }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.brand} />}
-        ListEmptyComponent={<Text style={styles.empty}>No profiles found.</Text>}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color={colors.brand} style={{ marginTop: 40 }} />
+          ) : (
+            <Text style={styles.empty}>No profiles found.</Text>
+          )
+        }
         renderItem={({ item }) => {
           const img = photoUrl(item);
-          const ai = isAiCompanion(item);
           return (
             <Pressable
               style={[styles.card, { flex: 1 / cols, marginBottom: layout.gap }]}
@@ -125,7 +180,6 @@ export function DiscoverScreen() {
                   {item.age ? `, ${item.age}` : ''}
                 </Text>
                 <View style={styles.metaRow}>
-                  {ai && <AiBadge compact />}
                   <View
                     style={[
                       styles.dot,
@@ -137,6 +191,26 @@ export function DiscoverScreen() {
             </Pressable>
           );
         }}
+      />
+      <SearchFilterModal
+        visible={showFilters}
+        filters={filters}
+        onClose={() => setShowFilters(false)}
+        onApply={setFilters}
+      />
+      <LetsMingleModal
+        visible={showMingle}
+        onClose={() => setShowMingle(false)}
+        onSuccess={() => {
+          // Refresh discover so newly-messaged members stay in sync with Cap Dashboard.
+          load();
+        }}
+      />
+      <TodayIAmModal
+        visible={showToday}
+        onClose={() => setShowToday(false)}
+        currentStatus={todayStatus}
+        onStatusUpdate={setTodayStatus}
       />
     </View>
   );
@@ -168,14 +242,49 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   empty: { textAlign: 'center', color: colors.muted, marginTop: 40 },
   error: { color: colors.danger, paddingVertical: 12, fontSize: 13 },
-  mingleBanner: {
+  toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.brandSoft,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    backgroundColor: colors.bg,
   },
-  mingleText: { color: colors.brand, fontWeight: '600', flex: 1 },
+  toolBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolBtnActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  toolText: { color: colors.brand, fontWeight: '700', fontSize: 13 },
+  filterBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandCoral,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
 });

@@ -12,10 +12,10 @@ import { Image } from 'expo-image';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { getAppSocket, joinUserRoom } from '../api/socket';
-import { AiBadge } from '../components/AiBadge';
 import { AppIcon, type AppIconName } from '../components/AppIcon';
 import { BrandButton } from '../components/BrandButton';
 import { useAuth } from '../context/AuthContext';
+import { useCallAccessDenied } from '../hooks/useCallAccessDenied';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import {
   displayOrDash,
@@ -25,8 +25,10 @@ import {
   type Profile,
 } from '../types';
 import { lifestyleHasAny, normalizeProfile } from '../utils/profileDetails';
+import { createSafeChannelName } from '../utils/agoraUtils';
 import { colors, radii } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
+import { TodayStatusIcon, todayStatusLabel, todayStatusOption } from '../components/TodayIAmModal';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
@@ -58,6 +60,12 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   const ownerId = String(profile?.userId || userId);
   const ai = isAiCompanion(profile);
+
+  useCallAccessDenied({
+    navigation,
+    peerUserId: ownerId,
+    peerName: profile?.firstName || 'Chat',
+  });
 
   const load = useCallback(async () => {
     try {
@@ -135,7 +143,7 @@ export function ProfileScreen({ route, navigation }: Props) {
   };
 
   const requestCall = async (callType: 'video' | 'voice') => {
-    // AI companions: no live A/V — open chat and trigger companion callback reply
+    // AI companions: no live A/V — open chat; companion prefers to get to know you first
     if (ai) {
       navigation.navigate('Chat', {
         userId: ownerId,
@@ -171,7 +179,7 @@ export function ProfileScreen({ route, navigation }: Props) {
         return;
       }
 
-      const channelName = `call_${[String(user?.id || ''), ownerId].sort().join('_')}`;
+      const channelName = createSafeChannelName('call', String(user?.id || ''), ownerId);
       try {
         const s = await getAppSocket();
         if (user?.id) joinUserRoom(String(user.id));
@@ -198,9 +206,36 @@ export function ProfileScreen({ route, navigation }: Props) {
         relatedType: callType === 'video' ? 'video_call' : 'voice_call',
       });
 
+      // Wait briefly for accept; Cap opens Agora UI on call-accepted.
+      const s = await getAppSocket().catch(() => null);
+      if (s && user?.id) {
+        const onAccepted = (data: any) => {
+          s.off('call-accepted', onAccepted);
+          s.off('call-rejected', onRejected);
+          navigation.navigate('Call', {
+            peerUserId: ownerId,
+            peerName: profile?.firstName || 'Call',
+            callType,
+            channelName,
+            role: 'caller',
+          });
+        };
+        const onRejected = () => {
+          s.off('call-accepted', onAccepted);
+          s.off('call-rejected', onRejected);
+          Alert.alert('Call', 'Call was declined.');
+        };
+        s.on('call-accepted', onAccepted);
+        s.on('call-rejected', onRejected);
+        setTimeout(() => {
+          s.off('call-accepted', onAccepted);
+          s.off('call-rejected', onRejected);
+        }, 60_000);
+      }
+
       Alert.alert(
         callType === 'video' ? 'Video request sent' : 'Voice request sent',
-        'Waiting for them to accept — same flow as the website.'
+        'Waiting for them to accept…'
       );
     } catch (e: any) {
       Alert.alert('Call', e?.response?.data?.message || 'Could not start call request');
@@ -325,7 +360,6 @@ export function ProfileScreen({ route, navigation }: Props) {
                 {profile.lastName ? ` ${profile.lastName}` : ''}
                 {profile.age ? `, ${profile.age}` : ''}
               </Text>
-              {ai && <AiBadge />}
             </View>
             <Text style={styles.online}>
               {profile.isOnline ? 'Online' : 'Offline'}
@@ -333,7 +367,24 @@ export function ProfileScreen({ route, navigation }: Props) {
               {location.city ? ` · ${location.city}` : ''}
             </Text>
             {profile.todayStatus ? (
-              <Text style={styles.todayStatus}>Today: {profile.todayStatus}</Text>
+              <View
+                style={[
+                  styles.todayChip,
+                  {
+                    backgroundColor: todayStatusOption(profile.todayStatus)?.soft || colors.brandSoft,
+                  },
+                ]}
+              >
+                <TodayStatusIcon status={profile.todayStatus} size={13} />
+                <Text
+                  style={[
+                    styles.todayStatus,
+                    { color: todayStatusOption(profile.todayStatus)?.color || colors.brand },
+                  ]}
+                >
+                  {todayStatusLabel(profile.todayStatus)}
+                </Text>
+              </View>
             ) : null}
           </View>
           <Pressable style={styles.starBtn} onPress={toggleContact} disabled={busy}>
@@ -343,15 +394,6 @@ export function ProfileScreen({ route, navigation }: Props) {
 
         <Text style={styles.sectionTitle}>About</Text>
         <Text style={styles.bio}>{profile.bio || 'No bio yet.'}</Text>
-
-        {ai && (
-          <View style={styles.aiNote}>
-            <Text style={styles.aiNoteText}>
-              AI companion · chat works like normal text. Live calls are not available — repeat
-              requests can create a site-team callback.
-            </Text>
-          </View>
-        )}
 
         {/* Action bar */}
         <View style={[styles.actions, layout.isCompact && styles.actionsCompact]}>
@@ -457,7 +499,17 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   name: { fontWeight: '800', color: colors.text, flexShrink: 1 },
   online: { marginTop: 6, color: colors.muted, fontSize: 13 },
-  todayStatus: { marginTop: 4, color: colors.brand, fontSize: 12, fontWeight: '600' },
+  todayChip: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  todayStatus: { fontSize: 12, fontWeight: '700' },
   starBtn: {
     width: 40,
     height: 40,

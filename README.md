@@ -9,7 +9,7 @@ cd datingApp-rn
 npm start
 ```
 
-Set `EXPO_PUBLIC_API_URL` in `.env` (simulator: `http://localhost:5001`, device: LAN IP).
+Set `EXPO_PUBLIC_API_URL` in `.env` to `-datingApp-backend-mobile` (simulator: `http://localhost:5002`, device: LAN IP).
 
 ## Route parity (Capacitor → RN)
 
@@ -36,14 +36,26 @@ Set `EXPO_PUBLIC_API_URL` in `.env` (simulator: `http://localhost:5001`, device:
 
 Source of truth map: `src/navigation/routeMap.ts`
 
+## Registration (parity with Cap/web)
+
+`RegistrationWizard` mirrors Capacitor steps:
+
+0. Account (email + password)  
+1. About you (name, gender, seeking, birthday, hometown)  
+2. Bio  
+3. Ideal partner  
+4. Interests  
+5. Photos (1 profile + 2 gallery)
+
+Used by **Register** and **Complete profile**.
+
 ## Still deeper vs Capacitor UI
 
 These routes exist and call the real APIs, but some Capacitor polish remains:
 
-- Full registration wizard / photo manager
 - Agora voice/video + Agora Chat SDK
-- Gift catalog purchase UI / credit packs
-- Stories / presents shop / rich VIP checkout
+- Rich VIP checkout / credit packs polish
+- Stories
 
 ## Deep links
 

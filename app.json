@@ -9,11 +9,25 @@
     "scheme": "com.vantagedating.app",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vantagedating.app.rn"
+      "bundleIdentifier": "com.vantagedating.app.rn",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Vantage Dating needs photo access so you can upload profile pictures and share photos in chat.",
+        "NSMicrophoneUsageDescription": "Vantage Dating needs microphone access for voice messages and voice/video calls.",
+        "NSCameraUsageDescription": "Vantage Dating needs camera access for profile photos, chat, stories, and video calls."
+      }
     },
     "android": {
       "package": "com.vantagedating.app.rn",
       "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "INTERNET",
+        "BLUETOOTH",
+        "BLUETOOTH_CONNECT"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#5A2D8A",
         "foregroundImage": "./assets/brand/logo-transparent.png"
@@ -43,7 +57,34 @@
       "expo-secure-store",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-dev-client",
+      "expo-apple-authentication",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Vantage Dating to access your photos for profile and chat.",
+          "cameraPermission": "Allow Vantage Dating to use the camera for profile and chat photos."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Vantage Dating to access your microphone for voice messages and calls."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24
+          },
+          "ios": {
+            "deploymentTarget": "15.1"
+          }
+        }
+      ]
     ]
   }
 }

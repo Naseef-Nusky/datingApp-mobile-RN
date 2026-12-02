@@ -1,19 +1,20 @@
 /**
- * Navigate to App-stack screens from nested tabs (Account/Inbox/Discover),
+ * Navigate to App-stack screens from nested tabs (Account/Chats/Emails/Discover),
  * or to sibling tabs. Mirrors how frontend Header/ProfileDropdown jump around.
  */
 export function navigateApp(navigation: any, route: string, params?: object) {
   if (!navigation) return;
 
   // Tab routes live on MainTabs
-  if (route === 'Discover' || route === 'Inbox' || route === 'Account') {
+  if (route === 'Discover' || route === 'Chats' || route === 'Emails' || route === 'Account' || route === 'Inbox') {
+    const tabRoute = route === 'Inbox' ? 'Chats' : route;
     // Prefer jumping via parent MainTabs when available
     const parent = navigation.getParent?.();
     if (parent) {
-      parent.navigate('MainTabs', { screen: route, params });
+      parent.navigate('MainTabs', { screen: tabRoute, params });
       return;
     }
-    navigation.navigate(route, params);
+    navigation.navigate(tabRoute, params);
     return;
   }
 

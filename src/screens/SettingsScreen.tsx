@@ -13,8 +13,11 @@ import {
 } from 'react-native';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
+import { SelectField } from '../components/SelectField';
 import { BrandButton } from '../components/BrandButton';
 import { colors, radii, spacing } from '../theme';
+import { hasActiveSubscription } from '../utils/subscription';
 
 type SettingsPayload = {
   email?: string;
@@ -37,11 +40,13 @@ type SettingsPayload = {
 };
 
 export function SettingsScreen() {
-  const { refreshMe, logout } = useAuth();
+  const { user, refreshMe, logout } = useAuth();
+  const { t, language: appLanguage, changeLanguage } = useLanguage();
+  const [accountBusy, setAccountBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState('');
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguage] = useState(appLanguage || 'en');
   const [newPassword, setNewPassword] = useState('');
   const [soundMyContacts, setSoundMyContacts] = useState(true);
   const [soundChatRequests, setSoundChatRequests] = useState(true);
@@ -118,6 +123,7 @@ export function SettingsScreen() {
         },
         ...extra,
       });
+      if (language && language !== appLanguage) await changeLanguage(language);
       await refreshMe();
       Alert.alert('Saved', 'Settings updated');
       setNewPassword('');
@@ -135,6 +141,108 @@ export function SettingsScreen() {
     }
     await save({ newPassword });
   };
+
+  const languageOptions = [
+    ...SUPPORTED_LANGUAGES.map((l) => ({ label: l.label, value: l.value as string })),
+    ...(language === 'en-uk' ? [{ label: 'English (UK)', value: 'en-uk' }] : []),
+  ];
+
+  const subscribed = hasActiveSubscription(user);
+
+  /** Same as Cap SettingsModal "Manage account" — PUT /api/settings { manageAccountOption }. */
+  const runManageAccount = async (
+    option: 'hide-profile' | 'turn-off-email' | 'delete-profile',
+    successMsg: string,
+    signOut = false
+  ) => {
+    setAccountBusy(true);
+    try {
+      await api.put('/api/settings', { manageAccountOption: option });
+      if (signOut) {
+        await logout();
+        return;
+      }
+      await refreshMe();
+      Alert.alert('Done', successMsg);
+      if (option === 'turn-off-email') {
+        setEmailNotifChat(false);
+        setEmailNotifFromContactsChat(false);
+        setEmailNotifEmail(false);
+        setEmailNotifFromContactsEmail(false);
+        setEmailNotifBonus(false);
+        setEmailNotifDigest(false);
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e?.response?.data?.message || 'Request failed. Please try again.');
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const confirmCancelSubscription = () => {
+    Alert.alert(
+      'Cancel subscription',
+      'Your subscription will be cancelled and you will keep your remaining credits. Continue?',
+      [
+        { text: 'Keep subscription', style: 'cancel' },
+        {
+          text: 'Cancel subscription',
+          style: 'destructive',
+          onPress: async () => {
+            setAccountBusy(true);
+            try {
+              await api.post('/api/credits/cancel-subscription');
+              await refreshMe();
+              Alert.alert('Subscription cancelled', 'Your subscription has been cancelled.');
+            } catch (e: any) {
+              Alert.alert(
+                'Error',
+                e?.response?.data?.message || 'Failed to cancel subscription. Please try again.'
+              );
+            } finally {
+              setAccountBusy(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const confirmHideProfile = () =>
+    Alert.alert(
+      'Hide profile',
+      'Other members will no longer see you in the Search list.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Hide profile',
+          onPress: () => runManageAccount('hide-profile', 'Your profile is now hidden from search.'),
+        },
+      ]
+    );
+
+  const confirmTurnOffEmail = () =>
+    Alert.alert('Turn off email notifications', 'Stop all notification emails from Vantage?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off',
+        onPress: () => runManageAccount('turn-off-email', 'Email notifications are turned off.'),
+      },
+    ]);
+
+  const confirmDeleteProfile = () =>
+    Alert.alert(
+      'Delete profile',
+      'This deactivates your account, cancels any subscription and signs you out. This cannot be undone from the app.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete profile',
+          style: 'destructive',
+          onPress: () => runManageAccount('delete-profile', '', true),
+        },
+      ]
+    );
 
   if (loading) {
     return (
@@ -197,16 +305,18 @@ export function SettingsScreen() {
           placeholderTextColor={colors.muted}
         />
       </View>
-      <TextInput
-        style={styles.input}
+      <SelectField
+        fill={false}
+        label={t('settings.language', 'Language')}
         value={language}
-        onChangeText={setLanguage}
-        placeholder="Language (en)"
-        placeholderTextColor={colors.muted}
-        autoCapitalize="none"
+        options={languageOptions}
+        onChange={setLanguage}
       />
+      <Text style={styles.langNote}>
+        {t('settings.languageOptionNote', 'Your option will be used on all platforms.')}
+      </Text>
 
-      <Text style={styles.section}>Sound</Text>
+      <Text style={styles.section}>{t('settings.sound', 'Sound')}</Text>
       <View style={styles.card}>
         <Toggle label="My contacts" value={soundMyContacts} onChange={setSoundMyContacts} />
         <Toggle label="Chat requests" value={soundChatRequests} onChange={setSoundChatRequests} />
@@ -249,6 +359,37 @@ export function SettingsScreen() {
         style={{ marginTop: 12 }}
       />
 
+      <Text style={[styles.section, { marginTop: 24 }]}>Manage account</Text>
+      <View style={styles.card}>
+        <ManageRow
+          label="Hide profile"
+          hint="Other members will no longer see you in the Search list."
+          onPress={confirmHideProfile}
+          disabled={accountBusy}
+        />
+        <ManageRow
+          label="Turn off email notifications"
+          onPress={confirmTurnOffEmail}
+          disabled={accountBusy}
+        />
+        {subscribed ? (
+          <ManageRow
+            label="Cancel subscription"
+            hint="You keep your remaining credits."
+            onPress={confirmCancelSubscription}
+            disabled={accountBusy}
+            destructive
+          />
+        ) : null}
+        <ManageRow
+          label="Delete profile"
+          hint="Deactivates your account and signs you out."
+          onPress={confirmDeleteProfile}
+          disabled={accountBusy}
+          destructive
+        />
+      </View>
+
       <Pressable
         style={styles.danger}
         onPress={() =>
@@ -264,7 +405,40 @@ export function SettingsScreen() {
   );
 }
 
+function ManageRow({
+  label,
+  hint,
+  onPress,
+  disabled,
+  destructive,
+}: {
+  label: string;
+  hint?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+}) {
+  return (
+    <Pressable
+      style={[styles.manageRow, disabled && { opacity: 0.5 }]}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <Text style={[styles.manageLabel, destructive && { color: colors.danger }]}>{label}</Text>
+      {hint ? <Text style={styles.manageHint}>{hint}</Text> : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  manageRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  manageLabel: { color: colors.text, fontWeight: '600' },
+  manageHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.screen, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
@@ -306,6 +480,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   row: { flexDirection: 'row', gap: 8 },
+  langNote: { color: colors.muted, fontSize: 12, marginTop: -4, marginBottom: 10 },
   danger: { marginTop: 24, alignItems: 'center', padding: 12 },
   dangerText: { color: colors.danger, fontWeight: '700' },
 });

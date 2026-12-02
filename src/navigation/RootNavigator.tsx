@@ -29,6 +29,10 @@ import { CreditsScreen } from '../screens/CreditsScreen';
 import { LegalScreen } from '../screens/legal/LegalScreen';
 import { AppIcon, tabIcons } from '../components/AppIcon';
 import { TabHeaderLogo } from '../components/TabHeaderLogo';
+import { useInboxBadges } from '../hooks/useInboxBadges';
+import { useStripePaymentReturn } from '../hooks/useStripePaymentReturn';
+import { IncomingCallManager } from '../components/IncomingCallManager';
+import { CallScreen } from '../screens/CallScreen';
 import { linking } from './linking';
 import type { AuthStackParamList, AppStackParamList, MainTabParamList } from './types';
 import { colors, navTheme, tabBarStyleFor } from '../theme';
@@ -55,6 +59,17 @@ function MainTabs() {
   const { width } = useWindowDimensions();
   const compact = width < 380;
   const iconSize = compact ? 20 : 22;
+  const { chatBadge, emailBadge, refresh: refreshBadges } = useInboxBadges();
+  const badgeStyle = {
+    backgroundColor: colors.brandCoral,
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '700' as const,
+    minWidth: 18,
+    height: 18,
+    lineHeight: 16,
+    borderRadius: 9,
+  };
 
   return (
     <Tabs.Navigator
@@ -74,9 +89,38 @@ function MainTabs() {
         },
       })}
     >
-      <Tabs.Screen name="Discover" component={DiscoverScreen} options={{ title: 'Discover' }} />
-      <Tabs.Screen name="Inbox" component={InboxScreen} options={{ title: 'Inbox' }} />
-      <Tabs.Screen name="Account" component={AccountScreen} options={{ title: 'Account' }} />
+      <Tabs.Screen
+        name="Discover"
+        component={DiscoverScreen}
+        options={{ title: 'Discover' }}
+        listeners={{ focus: () => refreshBadges() }}
+      />
+      <Tabs.Screen
+        name="Chats"
+        component={InboxScreen}
+        options={{
+          title: 'Chat',
+          tabBarBadge: chatBadge,
+          tabBarBadgeStyle: badgeStyle,
+        }}
+        listeners={{ focus: () => refreshBadges() }}
+      />
+      <Tabs.Screen
+        name="Emails"
+        component={InboxScreen}
+        options={{
+          title: 'Email',
+          tabBarBadge: emailBadge,
+          tabBarBadgeStyle: badgeStyle,
+        }}
+        listeners={{ focus: () => refreshBadges() }}
+      />
+      <Tabs.Screen
+        name="Account"
+        component={AccountScreen}
+        options={{ title: 'Account' }}
+        listeners={{ focus: () => refreshBadges() }}
+      />
     </Tabs.Navigator>
   );
 }
@@ -117,7 +161,12 @@ function AuthNavigator() {
 }
 
 function AppNavigator({ needsCompleteProfile }: { needsCompleteProfile: boolean }) {
+  // Cap/web parity: confirm pending Stripe checkout when app resumes.
+  useStripePaymentReturn();
+
   return (
+    <>
+    <IncomingCallManager />
     <AppStack.Navigator
       initialRouteName={needsCompleteProfile ? 'CompleteProfile' : 'MainTabs'}
       screenOptions={stackScreenOptions}
@@ -136,6 +185,11 @@ function AppNavigator({ needsCompleteProfile }: { needsCompleteProfile: boolean 
       <AppStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
       <AppStack.Screen name="Presents" component={PresentsScreen} options={{ title: 'Presents' }} />
       <AppStack.Screen name="Credits" component={CreditsScreen} options={{ title: 'Credits' }} />
+      <AppStack.Screen
+        name="Call"
+        component={CallScreen}
+        options={{ title: 'Call', headerShown: false, presentation: 'fullScreenModal' }}
+      />
       <AppStack.Screen name="EmailDetail" component={EmailDetailScreen} options={{ title: 'Email' }} />
       <AppStack.Screen name="StripeReturn" component={StripeReturnScreen} options={{ title: 'Payment' }} />
       <AppStack.Screen name="Help" children={() => <LegalRoute kind="Help" />} options={{ title: 'Help' }} />
@@ -145,6 +199,7 @@ function AppNavigator({ needsCompleteProfile }: { needsCompleteProfile: boolean 
       <AppStack.Screen name="Safety" children={() => <LegalRoute kind="Safety" />} options={{ title: 'Safety' }} />
       <AppStack.Screen name="About" children={() => <LegalRoute kind="About" />} options={{ title: 'About' }} />
     </AppStack.Navigator>
+    </>
   );
 }
 

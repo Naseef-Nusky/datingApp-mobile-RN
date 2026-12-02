@@ -9,7 +9,7 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { getAppSocket, joinUserRoom } from '../api/socket';
@@ -100,9 +100,11 @@ function mapConversation(conv: any, myUserId?: string): InboxContact | null {
 
 export function InboxScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  const route = useRoute();
+  const isEmailsTab = route.name === 'Emails';
   const { user } = useAuth();
   const layout = useResponsiveLayout();
-  const [tab, setTab] = useState<TabKey>('chats');
+  const [tab, setTab] = useState<TabKey>(isEmailsTab ? 'emails' : 'chats');
   const [contacts, setContacts] = useState<InboxContact[]>([]);
   const [emails, setEmails] = useState<EmailRow[]>([]);
   const [emailFilter, setEmailFilter] = useState<'all' | 'unread' | 'read'>('all');
@@ -110,6 +112,10 @@ export function InboxScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setTab(isEmailsTab ? 'emails' : 'chats');
+  }, [isEmailsTab]);
 
   const loadChats = useCallback(async () => {
     const { data } = await api.get('/api/messages/conversations');
@@ -177,16 +183,18 @@ export function InboxScreen() {
       load(true);
 
       let cancelled = false;
+      const refresh = () => {
+        if (!cancelled) load(true);
+      };
+      const onConnect = () => joinUserRoom(String(user?.id || ''));
+
       (async () => {
         if (!user?.id) return;
         try {
           const s = await getAppSocket();
           if (cancelled) return;
           joinUserRoom(String(user.id));
-          const refresh = () => {
-            if (!cancelled) load(true);
-          };
-          s.on('connect', () => joinUserRoom(String(user.id)));
+          s.on('connect', onConnect);
           s.on('new-message', refresh);
           s.on('new-email', refresh);
           s.on('contact-update', refresh);
@@ -201,11 +209,12 @@ export function InboxScreen() {
         cancelled = true;
         getAppSocket()
           .then((s) => {
-            s.off('new-message');
-            s.off('new-email');
-            s.off('contact-update');
-            s.off('new-chat-request');
-            s.off('chat-request-accepted');
+            s.off('connect', onConnect);
+            s.off('new-message', refresh);
+            s.off('new-email', refresh);
+            s.off('contact-update', refresh);
+            s.off('new-chat-request', refresh);
+            s.off('chat-request-accepted', refresh);
           })
           .catch(() => {});
       };
@@ -220,7 +229,7 @@ export function InboxScreen() {
       const emailId = data?.emailMessageId || item.emailMessageId;
       if (isEmail) {
         if (emailId) navigation.navigate('EmailDetail', { emailId: String(emailId) });
-        else setTab('emails');
+        else navigation.getParent()?.navigate('MainTabs', { screen: 'Emails' });
       } else {
         const senderId = String(data?.senderId || item.senderId);
         navigation.navigate('Chat', { userId: senderId, name: item.name });
@@ -240,9 +249,8 @@ export function InboxScreen() {
     }
   };
 
-  const tabs: { key: TabKey; label: string }[] = [
+  const chatSubTabs: { key: TabKey; label: string }[] = [
     { key: 'chats', label: 'Chats' },
-    { key: 'emails', label: 'Emails' },
     { key: 'requests', label: 'Requests' },
   ];
 
@@ -255,24 +263,26 @@ export function InboxScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.tabs, { paddingHorizontal: layout.isCompact ? 8 : 10 }]}>
-        {tabs.map((t) => (
-          <Pressable
-            key={t.key}
-            style={[styles.tab, tab === t.key && styles.tabActive]}
-            onPress={() => {
-              setTab(t.key);
-              setLoading(true);
-            }}
-          >
-            <Text style={[styles.tabText, { fontSize: layout.font.sm }, tab === t.key && styles.tabTextActive]}>
-              {t.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {!isEmailsTab ? (
+        <View style={[styles.tabs, { paddingHorizontal: layout.isCompact ? 8 : 10 }]}>
+          {chatSubTabs.map((t) => (
+            <Pressable
+              key={t.key}
+              style={[styles.tab, tab === t.key && styles.tabActive]}
+              onPress={() => {
+                setTab(t.key);
+                setLoading(true);
+              }}
+            >
+              <Text style={[styles.tabText, { fontSize: layout.font.sm }, tab === t.key && styles.tabTextActive]}>
+                {t.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
-      {tab === 'emails' ? (
+      {isEmailsTab || tab === 'emails' ? (
         <View style={[styles.filters, { paddingHorizontal: layout.pad }]}>
           {(['all', 'unread', 'read'] as const).map((f) => (
             <Pressable
@@ -329,7 +339,6 @@ export function InboxScreen() {
               <View style={{ flex: 1 }}>
                 <View style={styles.nameRow}>
                   <Text style={styles.name}>{item.firstName}</Text>
-                  {item.isAiCompanion ? <AppIcon name="magic" size={12} color={colors.ai} /> : null}
                   {item.unreadCount > 0 ? (
                     <View style={styles.badge}>
                       <Text style={styles.badgeText}>

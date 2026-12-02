@@ -11,16 +11,20 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api } from '../api/client';
 import { AppIcon, type AppIconName } from '../components/AppIcon';
+import { TodayIAmModal, TodayStatusIcon, todayStatusLabel, todayStatusOption } from '../components/TodayIAmModal';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { navigateApp } from '../navigation/navigateApp';
 import { photoUrl } from '../types';
 import { colors, radii } from '../theme';
+import { hasActiveSubscription } from '../utils/subscription';
 
 type MenuItem = {
   id: string;
   label: string;
+  value?: string;
   icon: AppIconName;
   onPress: () => void;
   accent?: boolean;
@@ -44,11 +48,14 @@ function formatVipDeadline(isoDate?: string) {
 
 export function AccountScreen() {
   const { user, logout, refreshMe } = useAuth();
+  const { t } = useLanguage();
   const navigation = useNavigation<any>();
   const layout = useResponsiveLayout();
   const [profile, setProfile] = useState<any>(null);
   const [vipProgress, setVipProgress] = useState<VipProgress | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const [todayStatus, setTodayStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -58,13 +65,20 @@ export function AccountScreen() {
     async (isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
       try {
-        const [meRes, vipRes] = await Promise.allSettled([
+        const [meRes, vipRes, profRes] = await Promise.allSettled([
           api.get('/api/auth/me'),
           api.get('/api/vip/progress'),
+          api.get('/api/profiles/me'),
           refreshMe(),
         ]);
         if (meRes.status === 'fulfilled') {
-          setProfile(meRes.value.data?.profile || meRes.value.data?.user?.profile || null);
+          const p = meRes.value.data?.profile || meRes.value.data?.user?.profile || null;
+          setProfile(p);
+          if (p && 'todayStatus' in p) setTodayStatus(p.todayStatus || null);
+        }
+        // /auth/me may omit todayStatus — /profiles/me is the source of truth.
+        if (profRes.status === 'fulfilled' && profRes.value.data) {
+          setTodayStatus(profRes.value.data.todayStatus || null);
         }
         if (vipRes.status === 'fulfilled') {
           setVipProgress(vipRes.value.data || null);
@@ -102,38 +116,47 @@ export function AccountScreen() {
   const mainMenu: MenuItem[] = [
     {
       id: 'profile',
-      label: 'My profile',
+      label: t('nav.myProfile', 'My profile'),
       icon: 'user',
       accent: true,
       onPress: () => go('MyProfile'),
     },
     {
+      id: 'today',
+      label: t('dashboard.todayIAm', 'Today I am'),
+      value: todayStatusLabel(todayStatus) || t('common.notSet', 'Not set'),
+      icon: 'smile-o',
+      onPress: () => setTodayOpen(true),
+    },
+    {
       id: 'mingle',
-      label: "Let's mingle",
+      label: t('nav.letsMingle', "Let's mingle"),
       icon: 'heart',
       onPress: () => go('Discover', { openMingle: true }),
     },
     {
       id: 'presents',
-      label: 'Presents',
+      label: t('nav.presents', 'Presents'),
       icon: 'gift',
       onPress: () => go('Presents'),
     },
     {
       id: 'credits',
-      label: 'Buy credits',
+      label: hasActiveSubscription(user)
+        ? t('common.refillAccount', 'Refill account')
+        : t('common.upgradeAccount', 'Upgrade account'),
       icon: 'money',
       onPress: () => go('Credits'),
     },
     {
       id: 'settings',
-      label: 'Settings',
+      label: t('nav.settings', 'Settings'),
       icon: 'cog',
       onPress: () => go('Settings'),
     },
     {
       id: 'help',
-      label: 'Help center',
+      label: t('nav.helpCenter', 'Help center'),
       icon: 'question-circle',
       onPress: () => go('Help'),
     },
@@ -141,7 +164,8 @@ export function AccountScreen() {
 
   const shortcuts: MenuItem[] = [
     { id: 'discover', label: 'Discover', icon: 'compass', onPress: () => go('Discover') },
-    { id: 'inbox', label: 'Inbox', icon: 'envelope', onPress: () => go('Inbox') },
+    { id: 'chats', label: 'Chat', icon: 'comments', onPress: () => go('Chats') },
+    { id: 'emails', label: 'Email', icon: 'envelope', onPress: () => go('Emails') },
     { id: 'vip', label: 'VIP', icon: 'diamond', onPress: () => go('Vip') },
     {
       id: 'compose',
@@ -158,29 +182,49 @@ export function AccountScreen() {
   ];
 
   const policyItems: MenuItem[] = [
-    { id: 'about', label: 'About Vantage', icon: 'info-circle', onPress: () => go('About') },
-    { id: 'terms', label: 'Terms of use', icon: 'file-text-o', onPress: () => go('Terms') },
-    { id: 'privacy', label: 'Privacy policy', icon: 'lock', onPress: () => go('Privacy') },
-    { id: 'refund', label: 'Refund policy', icon: 'undo', onPress: () => go('Refund') },
-    { id: 'safety', label: 'Safety policy', icon: 'shield', onPress: () => go('Safety') },
+    { id: 'about', label: t('dropdown.aboutVantage', 'About Vantage'), icon: 'info-circle', onPress: () => go('About') },
+    { id: 'terms', label: t('dropdown.termsOfUse', 'Terms of use'), icon: 'file-text-o', onPress: () => go('Terms') },
+    { id: 'privacy', label: t('nav.privacy', 'Privacy policy'), icon: 'lock', onPress: () => go('Privacy') },
+    { id: 'refund', label: t('nav.refund', 'Refund policy'), icon: 'undo', onPress: () => go('Refund') },
+    { id: 'safety', label: t('dropdown.safetyPolicy', 'Safety policy'), icon: 'shield', onPress: () => go('Safety') },
     { id: 'contact', label: 'Contact / Help', icon: 'life-ring', onPress: () => go('Help') },
   ];
 
-  const renderRow = (item: MenuItem, isLast: boolean) => (
-    <Pressable
-      key={item.id}
-      style={[styles.linkRow, isLast && styles.linkRowLast]}
-      onPress={item.onPress}
-    >
-      <View style={styles.linkLeft}>
-        <View style={[styles.iconWrap, item.accent && styles.iconWrapAccent]}>
-          <AppIcon name={item.icon} size={16} color={item.accent ? colors.brand : colors.brand} />
+  const renderRow = (item: MenuItem, isLast: boolean) => {
+    const todayOpt = item.id === 'today' ? todayStatusOption(todayStatus) : null;
+    return (
+      <Pressable
+        key={item.id}
+        style={[styles.linkRow, isLast && styles.linkRowLast]}
+        onPress={item.onPress}
+      >
+        <View style={styles.linkLeft}>
+          <View
+            style={[
+              styles.iconWrap,
+              item.accent && styles.iconWrapAccent,
+              todayOpt ? { backgroundColor: todayOpt.soft } : null,
+            ]}
+          >
+            {item.id === 'today' ? (
+              <TodayStatusIcon
+                status={todayStatus || 'flirty'}
+                size={16}
+                color={todayOpt?.color || colors.brand}
+              />
+            ) : (
+              <AppIcon name={item.icon} size={16} color={colors.brand} />
+            )}
+          </View>
+          <Text style={[styles.linkText, item.accent && styles.linkTextAccent]}>{item.label}</Text>
         </View>
-        <Text style={[styles.linkText, item.accent && styles.linkTextAccent]}>{item.label}</Text>
-      </View>
-      <AppIcon name="chevron-right" size={14} color={colors.muted} />
-    </Pressable>
-  );
+        <View style={styles.linkRight}>
+          {item.value ? <Text style={styles.linkValue}>{item.value}</Text> : null}
+          <AppIcon name="chevron-right" size={14} color={colors.muted} />
+        </View>
+      </Pressable>
+    );
+  };
 
   if (loading && !profile) {
     return (
@@ -266,7 +310,7 @@ export function AccountScreen() {
             <View style={styles.iconWrap}>
               <AppIcon name="file-text-o" size={16} color={colors.brand} />
             </View>
-            <Text style={styles.linkText}>Terms & privacy</Text>
+            <Text style={styles.linkText}>{t('dropdown.termsPrivacy', 'Terms & privacy')}</Text>
           </View>
           <AppIcon name={termsOpen ? 'chevron-down' : 'chevron-right'} size={14} color={colors.muted} />
         </Pressable>
@@ -292,8 +336,14 @@ export function AccountScreen() {
 
       <Pressable style={styles.signOut} onPress={logout}>
         <AppIcon name="sign-out" size={16} color={colors.danger} />
-        <Text style={styles.signOutText}>Sign out</Text>
+        <Text style={styles.signOutText}>{t('nav.logout', 'Sign out')}</Text>
       </Pressable>
+      <TodayIAmModal
+        visible={todayOpen}
+        onClose={() => setTodayOpen(false)}
+        currentStatus={todayStatus}
+        onStatusUpdate={setTodayStatus}
+      />
     </ScrollView>
   );
 }
@@ -395,6 +445,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   linkRowLast: { borderBottomWidth: 0 },
+  linkRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  linkValue: { color: colors.brand, fontWeight: '700', fontSize: 13 },
   linkLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   iconWrap: {
     width: 28,

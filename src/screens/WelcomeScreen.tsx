@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../navigation/types';
+import { useLanguage } from '../context/LanguageContext';
 import { Logo } from '../components/Logo';
 import { BrandButton } from '../components/BrandButton';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
@@ -11,6 +12,7 @@ import { brandGradient, colors, radii } from '../theme';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
 export function WelcomeScreen({ navigation }: Props) {
+  const { t } = useLanguage();
   const layout = useResponsiveLayout();
   const insets = useSafeAreaInsets();
 
@@ -39,25 +41,42 @@ export function WelcomeScreen({ navigation }: Props) {
         ]}
       >
         <Logo height={layout.isCompact ? 44 : layout.isTablet ? 64 : 56} style={styles.logo} />
-        <Text style={[styles.headline, { fontSize: layout.font.xl }]}>Worldwide Online Dating</Text>
+        <Text style={[styles.headline, { fontSize: layout.font.xl }]}>{t('landing.globalDating', 'Worldwide Online Dating')}</Text>
         <Text style={[styles.tag, { fontSize: layout.font.md }]}>
-          Connect virtually with like-minded people across the globe.
+          {t('landing.globalDatingSub', 'Connect virtually with like-minded people across the globe.')}
         </Text>
 
-        <BrandButton title="Give it a try!" onPress={() => navigation.navigate('SignupEmail')} />
+        <BrandButton title={t('landing.takeAChance', 'Give it a try!')} onPress={() => navigation.navigate('SignupEmail')} />
 
         <BrandButton
-          title="Sign in with password"
+          title={t('auth.signInWithPassword', 'Sign in with password')}
           variant="secondary"
           style={styles.secondary}
           onPress={() => navigation.navigate('Login')}
         />
 
         <Pressable onPress={() => navigation.navigate('Register')}>
-          <Text style={[styles.link, { fontSize: layout.font.md }]}>Create account</Text>
+          <Text style={[styles.link, { fontSize: layout.font.md }]}>{t('auth.createAccount', 'Create account')}</Text>
         </Pressable>
+
+        <Text style={[styles.legal, { fontSize: layout.font.sm }]}>
+          By continuing you agree to our{' '}
+          <Text style={styles.legalLink} onPress={() => navigation.navigate('Terms')}>
+            Terms & Conditions
+          </Text>
+          ,{' '}
+          <Text style={styles.legalLink} onPress={() => navigation.navigate('Privacy')}>
+            Privacy Policy
+          </Text>
+          {' '}and{' '}
+          <Text style={styles.legalLink} onPress={() => navigation.navigate('Refund')}>
+            Refund Policy
+          </Text>
+          .
+        </Text>
+
         <Pressable onPress={() => navigation.navigate('Help')}>
-          <Text style={[styles.linkMuted, { fontSize: layout.font.sm }]}>Help & policies</Text>
+          <Text style={[styles.linkMuted, { fontSize: layout.font.sm }]}>{t('nav.helpCenter', 'Help & policies')}</Text>
         </Pressable>
       </View>
       <View style={[styles.accentBar, { maxWidth: Math.min(layout.maxWidth, 280), width: '70%' }]}>
@@ -109,6 +128,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   linkMuted: { color: colors.muted, textAlign: 'center' },
+  legal: {
+    color: colors.muted,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  legalLink: { color: colors.brand, fontWeight: '600', textDecorationLine: 'underline' },
   accentBar: {
     height: 4,
     borderRadius: 2,

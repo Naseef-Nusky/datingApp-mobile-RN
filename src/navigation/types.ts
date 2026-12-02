@@ -2,7 +2,7 @@
 export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
-  Register: undefined;
+  Register: { prefilledEmail?: string; prefilledFirstName?: string } | undefined;
   SignupEmail: undefined;
   CheckEmail: { email?: string };
   LoginCallback: { token?: string };
@@ -13,7 +13,9 @@ export type AuthStackParamList = {
     login_link_sent?: string;
     openCompleteProfile?: string;
   };
-  StripeReturn: { upgrade?: string; refill?: string } | undefined;
+  StripeReturn:
+    | { upgrade?: string; refill?: string; session_id?: string; sessionId?: string }
+    | undefined;
   Help: undefined;
   Terms: undefined;
   Privacy: undefined;
@@ -31,8 +33,15 @@ export type AppStackParamList = {
   Vip: undefined;
   ComposeEmail: { receiverId?: string; name?: string } | undefined;
   Settings: undefined;
-  Presents: { receiverId?: string; name?: string } | undefined;
+  Presents: { receiverId?: string; name?: string; giftId?: string } | undefined;
   Credits: undefined;
+  Call: {
+    peerUserId: string;
+    peerName?: string;
+    callType: 'video' | 'voice';
+    channelName: string;
+    role: 'caller' | 'callee';
+  };
   EmailDetail: { emailId: string };
   Help: undefined;
   Terms: undefined;
@@ -40,12 +49,15 @@ export type AppStackParamList = {
   Refund: undefined;
   Safety: undefined;
   About: undefined;
-  StripeReturn: { upgrade?: string; refill?: string } | undefined;
+  StripeReturn:
+    | { upgrade?: string; refill?: string; session_id?: string; sessionId?: string }
+    | undefined;
 };
 
 export type MainTabParamList = {
   Discover: { openMingle?: boolean } | undefined; // /dashboard
-  Inbox: undefined; // /inbox
+  Chats: undefined; // chat list (+ requests)
+  Emails: undefined; // email inbox
   Account: undefined; // account hub (frontend ProfileDropdown parity)
 };
 

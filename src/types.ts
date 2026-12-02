@@ -3,6 +3,10 @@ export type User = {
   email?: string;
   userType?: string;
   credits?: number;
+  subscriptionPlan?: string | null;
+  subscriptionExpires?: string | null;
+  subscriptionEndsAt?: string | null;
+  todayStatus?: string | null;
   isAiCompanion?: boolean;
   isVerified?: boolean;
   isFreeUser?: boolean;
@@ -63,6 +67,7 @@ export type Profile = {
   profileViews?: number;
   isOnline?: boolean;
   isAiCompanion?: boolean;
+  userType?: string;
   aiPersona?: AiPersonaPublic | null;
   user?: User | null;
 };
@@ -74,8 +79,13 @@ export function photoUrl(profile?: Profile | null) {
   return typeof first === 'string' ? first : first?.url || null;
 }
 
-export function isAiCompanion(profile?: Profile | null) {
-  return Boolean(profile?.isAiCompanion || profile?.user?.isAiCompanion);
+export function isAiCompanion(
+  profile?: Profile | null | { isAiCompanion?: boolean; userType?: string; user?: User | null }
+) {
+  if (!profile) return false;
+  if (profile.isAiCompanion || profile.user?.isAiCompanion) return true;
+  const ut = profile.userType || profile.user?.userType;
+  return ut === 'ai_companion';
 }
 
 export function lookingForLabel(lookingFor?: string) {
@@ -90,3 +100,32 @@ export function displayOrDash(value?: string | number | null) {
   if (value === undefined || value === null || value === '') return 'No answer';
   return String(value);
 }
+
+/** Row from GET /api/stories (Cap StoriesCarousel / StoryViewer contract). */
+export type Story = {
+  id: string;
+  userId?: string;
+  mediaType?: 'photo' | 'video' | string;
+  mediaUrl: string;
+  createdAt?: string;
+  expiresAt?: string;
+  views?: Array<string | { userId?: string }>;
+  user?: {
+    id?: string;
+    email?: string;
+    profile?: {
+      firstName?: string;
+      lastName?: string;
+      photos?: Array<string | { url?: string }>;
+    } | null;
+  } | null;
+};
+
+/** Stories grouped by author (one avatar bubble in the carousel). */
+export type StoryGroup = {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  isViewed: boolean;
+  stories: Story[];
+};
