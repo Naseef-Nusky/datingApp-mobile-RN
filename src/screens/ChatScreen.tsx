@@ -18,17 +18,19 @@ import { api } from '../api/client';
 import type { Socket } from 'socket.io-client';
 import { getAppSocket, joinUserRoom } from '../api/socket';
 import { AppIcon } from '../components/AppIcon';
+import { ChatVideoBubble } from '../components/ChatVideoBubble';
 import { ChatVoiceMessageBubble } from '../components/ChatVoiceMessageBubble';
 import { colors } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isAiCompanion as detectAi } from '../types';
+import { isAiCompanion as detectAi, photoUrl } from '../types';
 import { CHAT_EMOJIS } from '../utils/chatEmojis';
 import {
   appendChatFile,
   captureCameraImage,
+  chooseMediaSource,
   inferChatMessageType,
   pickLibraryImage,
   type ChatUploadFile,
@@ -38,6 +40,7 @@ import {
   hasBlockedContactInfo,
   isContactInfoBlockedError,
 } from '../utils/contactInfoBlock';
+import { ensureCanOpenChat } from '../utils/creditsAccess';
 import { useChatVoiceRecorder } from '../hooks/useChatVoiceRecorder';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Chat'>;
@@ -74,8 +77,8 @@ function formatRecordingTime(seconds: number) {
 }
 
 export function ChatScreen({ route, navigation }: Props) {
-  const { userId, name: nameParam, isAiCompanion: aiParam } = route.params;
-  const { user } = useAuth();
+  const { userId, name: nameParam, avatar: avatarParam, isAiCompanion: aiParam } = route.params;
+  const { user, refreshMe } = useAuth();
   const layout = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -85,6 +88,7 @@ export function ChatScreen({ route, navigation }: Props) {
   const [mediaUploading, setMediaUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [titleName, setTitleName] = useState(nameParam || 'Chat');
+  const [peerPhoto, setPeerPhoto] = useState<string | null>(avatarParam || null);
   const [isAi, setIsAi] = useState(Boolean(aiParam));
   const [catalog, setCatalog] = useState<CatalogGift[]>([]);
   const [giftsLoading, setGiftsLoading] = useState(true);
@@ -98,16 +102,61 @@ export function ChatScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     navigation.setOptions({
-      title: titleName,
+      headerTitle: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 220 }}>
+          {peerPhoto ? (
+            <Image
+              source={{ uri: peerPhoto }}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.brandSoft }}
+              contentFit="cover"
+            />
+          ) : (
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: colors.brandSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontWeight: '700', color: colors.brand }}>
+                {titleName?.[0]?.toUpperCase() || '?'}
+              </Text>
+            </View>
+          )}
+          <Text style={{ fontWeight: '700', fontSize: 17, color: colors.text }} numberOfLines={1}>
+            {titleName}
+          </Text>
+        </View>
+      ),
       headerRight: undefined,
     });
-  }, [navigation, titleName]);
+  }, [navigation, titleName, peerPhoto]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      // Pass receiverId so AI companions waive subscription on chat-access.
+      const ok = await ensureCanOpenChat(navigation, {
+        receiverId: userId,
+        skipForAi: Boolean(aiParam),
+      });
+      if (!ok && !cancelled) navigation.goBack();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigation, userId, aiParam]);
 
   useEffect(() => {
     (async () => {
       try {
         const { data } = await api.get(`/api/profiles/${userId}`);
         if (data?.firstName) setTitleName(data.firstName);
+        const url = photoUrl(data);
+        if (url) setPeerPhoto(url);
         setIsAi(Boolean(aiParam) || detectAi(data));
       } catch {
         /* keep defaults */
@@ -139,7 +188,7 @@ export function ChatScreen({ route, navigation }: Props) {
 
   const mapMessage = (m: any, index: number): ChatMessage => ({
     id: String(m.id || `${m.createdAt || ''}-${index}`),
-    sender: m.sender ?? m.sender_id ?? m.senderData?.id,
+    sender: m.sender ?? m.senderId ?? m.sender_id ?? m.senderData?.id,
     content: m.content || m.message || m.message_text || '',
     createdAt: m.createdAt || m.created_at,
     isRead: Boolean(m.isRead ?? m.is_read),
@@ -170,7 +219,8 @@ export function ChatScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     load();
-    const poll = setInterval(load, 8000);
+    // AI replies can take a few seconds — poll a bit faster so they show up quickly.
+    const poll = setInterval(load, isAi || aiParam ? 4000 : 8000);
     let cancelled = false;
 
     const handlers = {
@@ -223,7 +273,7 @@ export function ChatScreen({ route, navigation }: Props) {
       }
       socketRef.current = null;
     };
-  }, [load, user?.id]);
+  }, [load, user?.id, isAi, aiParam]);
 
   const emitTyping = useCallback(
     (event: 'typing' | 'stopped-typing') => {
@@ -266,7 +316,11 @@ export function ChatScreen({ route, navigation }: Props) {
       return;
     }
     const code = e?.response?.data?.code;
-    const msg = e?.response?.data?.message || e?.message || 'Error';
+    const msg =
+      e?.response?.data?.message ||
+      e?.response?.data?.error ||
+      e?.message ||
+      'Error';
     if (code === 'INSUFFICIENT_CREDITS' || code === 'SUBSCRIPTION_REQUIRED') {
       Alert.alert('Credits', msg, [
         { text: 'Get credits', onPress: () => navigation.navigate('Credits') },
@@ -349,14 +403,20 @@ export function ChatScreen({ route, navigation }: Props) {
     }
   };
 
-  const sendGift = async (gift: CatalogGift) => {
+  const sendGift = async (gift: CatalogGift | { id: string; name?: string; creditCost?: number }) => {
     if (!gift?.id || sendingGiftId) return;
     setSendingGiftId(gift.id);
     try {
+      // Virtual gifts (frontend chat strip) — not the physical Present Shop.
       await api.post('/api/gifts/send', {
         receiverId: userId,
         giftId: gift.id,
       });
+      try {
+        await refreshMe();
+      } catch {
+        /* ignore */
+      }
       await load();
     } catch (e: any) {
       handleCreditsError(e, 'Gift');
@@ -365,12 +425,26 @@ export function ChatScreen({ route, navigation }: Props) {
     }
   };
 
-  const openSuggestedGift = (giftId?: string) => {
-    navigation.navigate('Presents', {
-      receiverId: userId,
-      name: titleName,
-      giftId,
-    });
+  /** AI gift suggestions are virtual — send in-chat, don't open physical Present Shop. */
+  const openSuggestedGift = async (giftId?: string, giftName?: string, creditCost?: number) => {
+    if (!giftId) return;
+    const fromCatalog = catalog.find((g) => g.id === String(giftId));
+    await sendGift(
+      fromCatalog || {
+        id: String(giftId),
+        name: giftName,
+        creditCost,
+      }
+    );
+  };
+
+  const optOutGiftSuggestions = async () => {
+    try {
+      await api.post('/api/ai-companions/gift-suggestions/opt-out');
+      Alert.alert('Gift ideas', 'Got it — we won’t suggest gifts from AI companions anymore.');
+    } catch (e: any) {
+      Alert.alert('Gift ideas', e?.response?.data?.message || 'Could not update preference');
+    }
   };
 
   const attachImage = async (source: 'library' | 'camera') => {
@@ -382,6 +456,18 @@ export function ChatScreen({ route, navigation }: Props) {
       await uploadAndSendFile(file, 'image');
     } catch (e: any) {
       Alert.alert('Photo', e?.message || 'Could not attach photo');
+    }
+  };
+
+  const attachMedia = async () => {
+    if (mediaUploading || isVoiceActive) return;
+    setShowEmoji(false);
+    try {
+      const file = await chooseMediaSource();
+      if (!file) return;
+      await uploadAndSendFile(file);
+    } catch (e: any) {
+      Alert.alert('Media', e?.message || 'Could not attach media');
     }
   };
 
@@ -405,12 +491,6 @@ export function ChatScreen({ route, navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 64 + Math.max(insets.top, 0) : 0}
     >
-      {isAi ? (
-        <View style={styles.banner}>
-          <Text style={styles.bannerText}>AI companion — messages may be generated</Text>
-        </View>
-      ) : null}
-
       <FlatList
         inverted
         data={[...messages].reverse()}
@@ -432,9 +512,7 @@ export function ChatScreen({ route, navigation }: Props) {
               {isImage ? (
                 <Image source={{ uri: item.mediaUrl! }} style={styles.chatImage} contentFit="cover" />
               ) : null}
-              {isVideo ? (
-                <Text style={[styles.bubbleText, mine && styles.mineText]}>🎬 Video message</Text>
-              ) : null}
+              {isVideo ? <ChatVideoBubble src={item.mediaUrl!} /> : null}
               {!!item.content && !isVoice && (
                 <Text style={[styles.bubbleText, mine && styles.mineText]}>{item.content}</Text>
               )}
@@ -455,10 +533,21 @@ export function ChatScreen({ route, navigation }: Props) {
                   </Text>
                   <Pressable
                     style={styles.suggestBtn}
-                    onPress={() => openSuggestedGift(item.attachments?.giftId)}
+                    onPress={() =>
+                      openSuggestedGift(
+                        item.attachments?.giftId,
+                        item.attachments?.giftName,
+                        item.attachments?.creditCost
+                      )
+                    }
                   >
                     <Text style={styles.suggestBtnText}>Send gift</Text>
                   </Pressable>
+                  {item.attachments?.dismissible !== false ? (
+                    <Pressable style={styles.suggestDismiss} onPress={optOutGiftSuggestions}>
+                      <Text style={styles.suggestDismissText}>Stop gift ideas</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               )}
               {mine && !isGift && !suggest ? (
@@ -491,7 +580,7 @@ export function ChatScreen({ route, navigation }: Props) {
                     <AppIcon name="gift" size={18} color={colors.brand} />
                   )}
                   <Text style={styles.giftChipCost} numberOfLines={1}>
-                    {busy ? '…' : `${g.creditCost ?? 0} cr`}
+                    {busy ? '…' : Number(g.creditCost) > 0 ? `${g.creditCost} cr` : 'FREE'}
                   </Text>
                 </Pressable>
               );
@@ -562,7 +651,7 @@ export function ChatScreen({ route, navigation }: Props) {
             </Pressable>
             <Pressable
               style={styles.iconBtn}
-              onPress={() => attachImage('library')}
+              onPress={attachMedia}
               disabled={mediaUploading || sending}
             >
               <AppIcon name="image" size={18} color={colors.muted} />
@@ -615,8 +704,6 @@ export function ChatScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  banner: { backgroundColor: colors.aiBg, paddingHorizontal: 12, paddingVertical: 8 },
-  bannerText: { color: colors.ai, fontSize: 12 },
   list: { padding: 12 },
   bubble: {
     maxWidth: '80%',
@@ -637,6 +724,8 @@ const styles = StyleSheet.create({
   suggestBox: { marginTop: 6, gap: 6 },
   suggestImg: { width: 64, height: 64, alignSelf: 'flex-start' },
   suggestMeta: { fontSize: 11, color: colors.ai, fontWeight: '600' },
+  suggestDismiss: { marginTop: 8, alignSelf: 'flex-start' },
+  suggestDismissText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   suggestBtn: {
     alignSelf: 'flex-start',
     backgroundColor: colors.ai,

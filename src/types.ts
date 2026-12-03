@@ -73,10 +73,14 @@ export type Profile = {
 };
 
 export function photoUrl(profile?: Profile | null) {
-  const photos = profile?.photos;
-  if (!Array.isArray(photos) || !photos.length) return null;
-  const first = photos[0];
-  return typeof first === 'string' ? first : first?.url || null;
+  if (!profile) return null;
+  const photos = profile.photos;
+  if (Array.isArray(photos) && photos.length) {
+    const first = photos[0];
+    const url = typeof first === 'string' ? first : first?.url || null;
+    if (url) return url;
+  }
+  return (profile as { profileImage?: string | null }).profileImage || null;
 }
 
 export function isAiCompanion(

@@ -123,6 +123,14 @@ export function StoryViewer({ visible, group, onClose, onDeleted }: Props) {
     setMediaFailed(false);
   }, [current?.id]);
 
+  // Cap/backend: GET /api/stories/:id records a view for other members' stories.
+  useEffect(() => {
+    if (!visible || !current?.id || isOwn) return;
+    api.get(`/api/stories/${current.id}`).catch(() => {
+      /* view tracking is best-effort */
+    });
+  }, [visible, current?.id, isOwn]);
+
   const next = useCallback(() => {
     setProgress(0);
     if (indexRef.current < stories.length - 1) setIndex(indexRef.current + 1);

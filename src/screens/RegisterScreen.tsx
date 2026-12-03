@@ -12,12 +12,18 @@ export function RegisterScreen({ navigation, route }: Props) {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   };
 
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else goLogin();
+  };
+
   return (
     <RegistrationWizard
       prefilledEmail={prefilledEmail}
       prefilledFirstName={prefilledFirstName}
       onGoLogin={goLogin}
       onComplete={goLogin}
+      onBackFromStart={goBack}
     />
   );
 }

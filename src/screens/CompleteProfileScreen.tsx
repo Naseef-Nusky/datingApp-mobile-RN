@@ -1,18 +1,52 @@
-import { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Pressable, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { AppIcon } from '../components/AppIcon';
 import { RegistrationWizard } from '../components/RegistrationWizard';
 import type { Profile } from '../types';
 import { colors } from '../theme';
 
 export function CompleteProfileScreen() {
-  const { refreshMe, logout } = useAuth();
+  const { refreshMe, logout, user } = useAuth();
   const navigation = useNavigation<any>();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const forced = user?.registrationComplete === false;
+
+  const handleHeaderBack = () => {
+    if (!forced && navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    Alert.alert('Leave registration?', 'You can finish your profile later after signing in again.', [
+      { text: 'Stay', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => logout(),
+      },
+    ]);
+  };
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title: 'Complete profile',
+      headerBackVisible: false,
+      headerLeft: () => (
+        <Pressable
+          onPress={handleHeaderBack}
+          hitSlop={10}
+          style={{ paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+        >
+          <AppIcon name="chevron-left" size={22} color={colors.brand} />
+          <Text style={{ color: colors.brand, fontWeight: '600', fontSize: 16 }}>Back</Text>
+        </Pressable>
+      ),
+    });
+  }, [navigation, forced]);
 
   useEffect(() => {
     api
@@ -60,6 +94,7 @@ export function CompleteProfileScreen() {
       completeProfileOnly
       initialProfile={profile}
       onComplete={handleComplete}
+      onBackFromStart={handleHeaderBack}
     />
   );
 }

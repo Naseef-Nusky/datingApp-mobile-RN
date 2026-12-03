@@ -30,11 +30,14 @@ export function SignupEmailScreen({ navigation }: Props) {
     setBusy(true);
     setError('');
     try {
-      await api.post('/api/auth/send-login-link', {
+      const { data } = await api.post('/api/auth/send-login-link', {
         email: trimmed,
         linkDelivery: 'ios-native',
       });
-      navigation.navigate('CheckEmail', { email: trimmed });
+      navigation.navigate('CheckEmail', {
+        email: trimmed,
+        loginUrl: data?.loginUrl || data?._devLoginLink || undefined,
+      });
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Could not send link');
     } finally {

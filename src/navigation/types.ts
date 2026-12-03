@@ -4,7 +4,7 @@ export type AuthStackParamList = {
   Login: undefined;
   Register: { prefilledEmail?: string; prefilledFirstName?: string } | undefined;
   SignupEmail: undefined;
-  CheckEmail: { email?: string };
+  CheckEmail: { email?: string; loginUrl?: string };
   LoginCallback: { token?: string };
   GoogleCallback: {
     token?: string;
@@ -29,7 +29,7 @@ export type AppStackParamList = {
   CompleteProfile: undefined;
   Profile: { userId: string; openChat?: boolean };
   MyProfile: undefined;
-  Chat: { userId: string; name?: string; isAiCompanion?: boolean };
+  Chat: { userId: string; name?: string; avatar?: string | null; isAiCompanion?: boolean };
   Vip: undefined;
   ComposeEmail: { receiverId?: string; name?: string } | undefined;
   Settings: undefined;

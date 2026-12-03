@@ -55,3 +55,26 @@ export async function ensureServiceAccess(
     return false;
   }
 }
+
+/**
+ * Cap useServiceAccess.ensureCanOpenChat
+ * Pass receiverId so AI companion chats get the subscription waiver on the backend.
+ */
+export function ensureCanOpenChat(
+  navigation: CreditsNav,
+  options?: { receiverId?: string; skipForAi?: boolean }
+) {
+  if (options?.skipForAi) return Promise.resolve(true);
+  const params = options?.receiverId ? { receiverId: options.receiverId } : undefined;
+  return ensureServiceAccess(navigation, '/api/credits/chat-access', params);
+}
+
+/** Cap useServiceAccess.ensureCanSendEmailAccess */
+export function ensureCanSendEmailAccess(navigation: CreditsNav) {
+  return ensureServiceAccess(navigation, '/api/credits/email-access');
+}
+
+/** Cap useServiceAccess.ensureCanMakeCall */
+export function ensureCanMakeCall(navigation: CreditsNav, callType: 'video' | 'voice') {
+  return ensureServiceAccess(navigation, '/api/credits/call-access', { callType });
+}

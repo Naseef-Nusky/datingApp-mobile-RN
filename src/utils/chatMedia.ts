@@ -88,6 +88,51 @@ export async function pickLibraryImage(): Promise<ChatUploadFile | null> {
   return imageUploadMetaFromPicker(result.assets[0]);
 }
 
+/** Gallery video picker for chat / email attachments. */
+export async function pickLibraryVideo(): Promise<ChatUploadFile | null> {
+  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) {
+    Alert.alert('Videos', 'Allow photo access to share videos.');
+    return null;
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['videos'],
+    quality: 0.8,
+    allowsMultipleSelection: false,
+    videoMaxDuration: 60,
+  });
+  if (result.canceled || !result.assets?.[0]) return null;
+  const asset = result.assets[0];
+  const mime = asset.mimeType || 'video/mp4';
+  const ext =
+    (asset.fileName && asset.fileName.includes('.') && asset.fileName.split('.').pop()) ||
+    (mime.includes('quicktime') ? 'mov' : 'mp4');
+  return {
+    uri: asset.uri,
+    name: asset.fileName || `video-${Date.now()}.${ext}`,
+    type: mime,
+  };
+}
+
+/** Let the user choose photo or video from library / camera. */
+export function chooseMediaSource(): Promise<ChatUploadFile | null> {
+  return new Promise((resolve) => {
+    const run = (fn: () => Promise<ChatUploadFile | null>) =>
+      fn()
+        .then(resolve)
+        .catch((e: any) => {
+          Alert.alert('Media', e?.message || 'Could not attach media');
+          resolve(null);
+        });
+    Alert.alert('Add media', undefined, [
+      { text: 'Take photo', onPress: () => run(captureCameraImage) },
+      { text: 'Photo from library', onPress: () => run(pickLibraryImage) },
+      { text: 'Video from library', onPress: () => run(pickLibraryVideo) },
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+    ], { cancelable: true, onDismiss: () => resolve(null) });
+  });
+}
+
 /** Camera capture via expo-image-picker. Resolves null when cancelled/denied. */
 export async function captureCameraImage(): Promise<ChatUploadFile | null> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();

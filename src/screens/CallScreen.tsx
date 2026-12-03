@@ -46,11 +46,14 @@ async function ensureMediaPermissions(video: boolean) {
  * Needs a development build (`npx expo run:ios`); Expo Go only gets signaling + token.
  */
 export function CallScreen({ route, navigation }: Props) {
-  const { peerUserId, peerName, callType } = route.params;
+  const { peerUserId, peerName, callType, channelName: channelParam } = route.params;
   const { user, refreshMe } = useAuth();
   const isVideo = callType === 'video';
 
-  const channelName = createSafeChannelName('call', user?.id ?? '', peerUserId);
+  // Prefer the channel from signaling / caller so both sides join the same room.
+  const channelName =
+    (channelParam && String(channelParam).trim()) ||
+    createSafeChannelName('call', user?.id ?? '', peerUserId);
 
   const [status, setStatus] = useState<Status>('connecting');
   const [remoteUid, setRemoteUid] = useState<number | null>(null);

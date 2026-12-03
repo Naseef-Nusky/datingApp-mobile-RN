@@ -1,4 +1,4 @@
-/** Default: -datingApp-backend-mobile (PORT=5002). Override via EXPO_PUBLIC_API_URL. */
+/** Default: datingApp-backend mobile instance (PORT=5002, separate DB). Override via EXPO_PUBLIC_API_URL. */
 export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5002').replace(
   /\/$/,
   ''

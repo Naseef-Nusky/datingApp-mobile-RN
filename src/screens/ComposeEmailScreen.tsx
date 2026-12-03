@@ -27,6 +27,7 @@ import {
   type ChatUploadFile,
 } from '../utils/chatMedia';
 import { CONTACT_INFO_WARNING, isContactInfoBlockedError } from '../utils/contactInfoBlock';
+import { ensureCanSendEmailAccess } from '../utils/creditsAccess';
 import { colors, radii } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ComposeEmail'>;
@@ -86,6 +87,17 @@ export function ComposeEmailScreen({ route, navigation }: Props) {
       setShowSearch(false);
     }
   }, [receiverId, fetchReceiverProfile]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ok = await ensureCanSendEmailAccess(navigation);
+      if (!ok && !cancelled) navigation.goBack();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigation]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -205,6 +217,7 @@ export function ComposeEmailScreen({ route, navigation }: Props) {
       Alert.alert('Message', 'Please enter email content or add an attachment');
       return;
     }
+    if (!(await ensureCanSendEmailAccess(navigation))) return;
 
     setLoading(true);
     try {

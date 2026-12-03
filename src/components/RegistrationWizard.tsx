@@ -90,6 +90,8 @@ type Props = {
   prefilledFirstName?: string;
   onComplete?: () => void;
   onGoLogin?: () => void;
+  /** Called when Back is pressed on the first wizard step. */
+  onBackFromStart?: () => void;
 };
 
 function emptyForm(prefill?: { email?: string; firstName?: string }): FormState {
@@ -121,6 +123,7 @@ export function RegistrationWizard({
   prefilledFirstName = '',
   onComplete,
   onGoLogin,
+  onBackFromStart,
 }: Props) {
   const { loginWithToken, refreshMe, logout } = useAuth();
   const [step, setStep] = useState(completeProfileOnly ? 1 : 0);
@@ -490,11 +493,17 @@ export function RegistrationWizard({
   };
 
   const handleBack = () => {
-    if (step === 0) return;
-    if (completeProfileOnly && step === 1) return;
+    const firstStep = completeProfileOnly ? 1 : 0;
+    if (step <= firstStep) {
+      onBackFromStart?.();
+      return;
+    }
     setStep(step - 1);
     setError('');
   };
+
+  const canShowBack =
+    step > (completeProfileOnly ? 1 : 0) || Boolean(onBackFromStart);
 
   const handleSkip = () => {
     if (step >= 2 && step < 5) setStep(step + 1);
@@ -724,7 +733,7 @@ export function RegistrationWizard({
         {!!error && <Text style={styles.errorText}>{error}</Text>}
 
         <View style={styles.actions}>
-          {step > 0 && !(completeProfileOnly && step === 1) ? (
+          {canShowBack ? (
             <Pressable style={styles.secondaryBtn} onPress={handleBack} disabled={loading}>
               <Text style={styles.secondaryText}>Back</Text>
             </Pressable>

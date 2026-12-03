@@ -205,6 +205,7 @@ export const INTEREST_OPTIONS = [
   'Meditation & Yoga',
 ];
 
+// Keep "Collage" spelling to match Cap / existing profile data values.
 export const EDUCATION_OPTIONS = ['High School', 'Collage', "Bachelor's Degree", "Master's Degree", 'PhD', 'Doctorate'];
 export const LANGUAGE_OPTIONS = [
   'English',

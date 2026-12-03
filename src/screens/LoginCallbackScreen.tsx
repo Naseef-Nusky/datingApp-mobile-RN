@@ -10,14 +10,25 @@ import { colors } from '../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'LoginCallback'>;
 
+function tokenFromUrl(url?: string | null) {
+  if (!url) return '';
+  try {
+    const parsed = Linking.parse(url);
+    const q = parsed.queryParams || {};
+    const t = q.token;
+    if (typeof t === 'string') return t.trim();
+    if (Array.isArray(t)) return String(t[0] || '').trim();
+  } catch {
+    /* ignore */
+  }
+  const m = String(url).match(/[?&]token=([^&]+)/i);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
 async function resolveToken(paramToken?: string) {
   if (paramToken?.trim()) return paramToken.trim();
   const url = await Linking.getInitialURL();
-  if (!url) return '';
-  const parsed = Linking.parse(url);
-  const q = parsed.queryParams || {};
-  const t = q.token;
-  return typeof t === 'string' ? t.trim() : Array.isArray(t) ? String(t[0] || '').trim() : '';
+  return tokenFromUrl(url);
 }
 
 export function LoginCallbackScreen({ route, navigation }: Props) {
@@ -26,13 +37,14 @@ export function LoginCallbackScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    let sub: { remove: () => void } | undefined;
+
+    const finish = async (token: string) => {
+      if (!token) {
+        if (!cancelled) setError('Invalid login link');
+        return;
+      }
       try {
-        const token = await resolveToken(route.params?.token);
-        if (!token) {
-          if (!cancelled) setError('Invalid login link');
-          return;
-        }
         const { data } = await api.post('/api/auth/verify-login-link', { token });
         if (!data?.token) throw new Error('No session token');
         const user = normalizeAuthUser(data);
@@ -40,9 +52,27 @@ export function LoginCallbackScreen({ route, navigation }: Props) {
       } catch (e: any) {
         if (!cancelled) setError(e?.response?.data?.message || e?.message || 'Link expired');
       }
+    };
+
+    (async () => {
+      const token = await resolveToken(route.params?.token);
+      if (token) {
+        await finish(token);
+        return;
+      }
+      // App already open: wait briefly for the deep-link event
+      sub = Linking.addEventListener('url', ({ url }) => {
+        const t = tokenFromUrl(url);
+        if (t) finish(t);
+      });
+      setTimeout(() => {
+        if (!cancelled) setError((prev) => prev || 'Invalid login link');
+      }, 2500);
     })();
+
     return () => {
       cancelled = true;
+      sub?.remove();
     };
   }, [route.params?.token, loginWithToken]);
 

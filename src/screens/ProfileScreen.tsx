@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  Modal,
 } from 'react-native';
 import { Image } from 'expo-image';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -29,6 +30,7 @@ import { createSafeChannelName } from '../utils/agoraUtils';
 import { colors, radii } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 import { TodayStatusIcon, todayStatusLabel, todayStatusOption } from '../components/TodayIAmModal';
+import { ensureCanMakeCall, ensureCanOpenChat, ensureCanSendEmailAccess } from '../utils/creditsAccess';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
@@ -38,6 +40,12 @@ type Action = {
   icon: AppIconName;
   onPress: () => void;
   primary?: boolean;
+};
+
+type OutgoingCall = {
+  callType: 'video' | 'voice';
+  channelName: string;
+  receiverId: string;
 };
 
 function DetailRow({ label, value }: { label: string; value: string }) {
@@ -57,9 +65,12 @@ export function ProfileScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [inContacts, setInContacts] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [outgoingCall, setOutgoingCall] = useState<OutgoingCall | null>(null);
+  const outgoingCallRef = useRef<OutgoingCall | null>(null);
 
   const ownerId = String(profile?.userId || userId);
   const ai = isAiCompanion(profile);
+  const avatarUri = photoUrl(profile);
 
   useCallAccessDenied({
     navigation,
@@ -95,23 +106,40 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     if (!openChat || !profile) return;
-    navigation.navigate('Chat', {
-      userId: String(profile.userId || userId),
-      name: profile.firstName || 'Chat',
-      isAiCompanion: isAiCompanion(profile),
-    });
-    navigation.setParams({ openChat: undefined });
+    let cancelled = false;
+    (async () => {
+      const peerId = String(profile.userId || userId);
+      const peerIsAi = isAiCompanion(profile);
+      if (!(await ensureCanOpenChat(navigation, { receiverId: peerId, skipForAi: peerIsAi }))) {
+        navigation.setParams({ openChat: undefined });
+        return;
+      }
+      if (cancelled) return;
+      navigation.navigate('Chat', {
+        userId: peerId,
+        name: profile.firstName || 'Chat',
+        avatar: photoUrl(profile),
+        isAiCompanion: peerIsAi,
+      });
+      navigation.setParams({ openChat: undefined });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [openChat, profile, navigation, userId]);
 
-  const openChatNow = () => {
+  const openChatNow = async () => {
+    if (!(await ensureCanOpenChat(navigation, { receiverId: ownerId, skipForAi: ai }))) return;
     navigation.navigate('Chat', {
       userId: ownerId,
       name: profile?.firstName || 'Chat',
+      avatar: photoUrl(profile),
       isAiCompanion: ai,
     });
   };
 
-  const openEmail = () => {
+  const openEmail = async () => {
+    if (!(await ensureCanSendEmailAccess(navigation))) return;
     navigation.navigate('ComposeEmail', {
       receiverId: ownerId,
       name: profile?.firstName || undefined,
@@ -142,12 +170,82 @@ export function ProfileScreen({ route, navigation }: Props) {
     }
   };
 
+  const clearOutgoingCall = useCallback(() => {
+    setOutgoingCall(null);
+    outgoingCallRef.current = null;
+  }, []);
+
+  const cancelOutgoingCall = useCallback(async () => {
+    const current = outgoingCallRef.current;
+    try {
+      const s = await getAppSocket();
+      if (s.connected && user?.id && current) {
+        s.emit('call-cancel', {
+          callerId: String(user.id),
+          receiverId: String(current.receiverId),
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+    clearOutgoingCall();
+  }, [user?.id, clearOutgoingCall]);
+
+  // Frontend-style: keep waiting UI until accept/reject (no "request sent" alert).
+  useEffect(() => {
+    if (!outgoingCall || !user?.id) return;
+    let cancelled = false;
+    let sock: Awaited<ReturnType<typeof getAppSocket>> | null = null;
+
+    const onAccepted = () => {
+      const current = outgoingCallRef.current;
+      if (!current) return;
+      clearOutgoingCall();
+      navigation.navigate('Call', {
+        peerUserId: current.receiverId,
+        peerName: profile?.firstName || 'Call',
+        callType: current.callType,
+        channelName: current.channelName,
+        role: 'caller',
+      });
+    };
+    const onRejected = () => {
+      clearOutgoingCall();
+      Alert.alert('Call', 'Call was declined.');
+    };
+    const onError = () => {
+      // useCallAccessDenied handles AI / credits messaging; just clear waiting UI.
+      clearOutgoingCall();
+    };
+
+    (async () => {
+      try {
+        sock = await getAppSocket();
+        if (cancelled) return;
+        joinUserRoom(String(user.id));
+        sock.on('call-accepted', onAccepted);
+        sock.on('call-rejected', onRejected);
+        sock.on('call-request-error', onError);
+      } catch {
+        /* ignore */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      sock?.off('call-accepted', onAccepted);
+      sock?.off('call-rejected', onRejected);
+      sock?.off('call-request-error', onError);
+    };
+  }, [outgoingCall, user?.id, navigation, profile?.firstName, clearOutgoingCall]);
+
   const requestCall = async (callType: 'video' | 'voice') => {
-    // AI companions: no live A/V — open chat; companion prefers to get to know you first
+    // AI companions: no live A/V — open chat (Cap skips chat-access here) so they can reply in-thread.
     if (ai) {
       navigation.navigate('Chat', {
         userId: ownerId,
         name: profile?.firstName || 'Chat',
+        avatar: photoUrl(profile),
         isAiCompanion: true,
       });
       try {
@@ -169,17 +267,15 @@ export function ProfileScreen({ route, navigation }: Props) {
 
     setBusy(true);
     try {
-      const access = await api
-        .get('/api/credits/call-access', { params: { callType } })
-        .then((r) => r.data)
-        .catch((e) => e?.response?.data);
-
-      if (access && access.allowed === false) {
-        Alert.alert('Call access', access.message || 'Not enough credits or plan for this call.');
-        return;
-      }
+      if (!(await ensureCanMakeCall(navigation, callType))) return;
 
       const channelName = createSafeChannelName('call', String(user?.id || ''), ownerId);
+      const outgoing: OutgoingCall = {
+        callType,
+        channelName,
+        receiverId: ownerId,
+      };
+
       try {
         const s = await getAppSocket();
         if (user?.id) joinUserRoom(String(user.id));
@@ -195,50 +291,27 @@ export function ProfileScreen({ route, navigation }: Props) {
         /* notification fallback below */
       }
 
-      await api.post('/api/notifications', {
-        receiverId: ownerId,
-        type: 'call_request',
-        title: callType === 'video' ? 'Video chat request' : 'Voice call request',
-        message: `${user?.email || 'Someone'} wants to ${
-          callType === 'video' ? 'video chat' : 'voice call'
-        } with you`,
-        relatedId: ownerId,
-        relatedType: callType === 'video' ? 'video_call' : 'voice_call',
-      });
-
-      // Wait briefly for accept; Cap opens Agora UI on call-accepted.
-      const s = await getAppSocket().catch(() => null);
-      if (s && user?.id) {
-        const onAccepted = (data: any) => {
-          s.off('call-accepted', onAccepted);
-          s.off('call-rejected', onRejected);
-          navigation.navigate('Call', {
-            peerUserId: ownerId,
-            peerName: profile?.firstName || 'Call',
-            callType,
-            channelName,
-            role: 'caller',
-          });
-        };
-        const onRejected = () => {
-          s.off('call-accepted', onAccepted);
-          s.off('call-rejected', onRejected);
-          Alert.alert('Call', 'Call was declined.');
-        };
-        s.on('call-accepted', onAccepted);
-        s.on('call-rejected', onRejected);
-        setTimeout(() => {
-          s.off('call-accepted', onAccepted);
-          s.off('call-rejected', onRejected);
-        }, 60_000);
+      try {
+        await api.post('/api/notifications', {
+          receiverId: ownerId,
+          type: 'call_request',
+          title: callType === 'video' ? 'Video chat request' : 'Voice call request',
+          message: `${user?.email || 'Someone'} wants to ${
+            callType === 'video' ? 'video chat' : 'voice call'
+          } with you`,
+          relatedId: ownerId,
+          relatedType: callType === 'video' ? 'video_call' : 'voice_call',
+        });
+      } catch {
+        /* socket notify is enough */
       }
 
-      Alert.alert(
-        callType === 'video' ? 'Video request sent' : 'Voice request sent',
-        'Waiting for them to accept…'
-      );
+      // Match frontend: show waiting UI (not an alert) until they accept/decline.
+      outgoingCallRef.current = outgoing;
+      setOutgoingCall(outgoing);
     } catch (e: any) {
       Alert.alert('Call', e?.response?.data?.message || 'Could not start call request');
+      clearOutgoingCall();
     } finally {
       setBusy(false);
     }
@@ -324,7 +397,7 @@ export function ProfileScreen({ route, navigation }: Props) {
   const actions: Action[] = [
     { key: 'chat', label: 'Chat', icon: 'comments', onPress: openChatNow, primary: true },
     { key: 'email', label: 'Email', icon: 'envelope', onPress: openEmail },
-    { key: 'gift', label: 'Gift', icon: 'gift', onPress: openPresents },
+    { key: 'gift', label: 'Present', icon: 'gift', onPress: openPresents },
     { key: 'voice', label: 'Voice', icon: 'phone', onPress: () => requestCall('voice') },
     { key: 'video', label: 'Video', icon: 'video-camera', onPress: () => requestCall('video') },
   ];
@@ -483,6 +556,38 @@ export function ProfileScreen({ route, navigation }: Props) {
           </View>
         ) : null}
       </View>
+
+      {/* Frontend-style outgoing call waiting UI */}
+      <Modal visible={Boolean(outgoingCall)} transparent animationType="fade">
+        <View style={styles.callBackdrop}>
+          <View style={styles.callCard}>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.callAvatar} contentFit="cover" />
+            ) : (
+              <View style={styles.callAvatarFallback}>
+                <Text style={styles.callInitial}>
+                  {(profile?.firstName || '?')[0]?.toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <Text style={styles.callName}>{profile?.firstName || 'Calling…'}</Text>
+            <Text style={styles.callType}>
+              {outgoingCall?.callType === 'video' ? 'Video' : 'Voice'} Call
+            </Text>
+            <View style={styles.callDots}>
+              <View style={[styles.callDot, styles.callDotA]} />
+              <View style={[styles.callDot, styles.callDotB]} />
+              <View style={[styles.callDot, styles.callDotC]} />
+            </View>
+            <Text style={styles.callWait}>
+              Waiting for {profile?.firstName || 'them'} to accept…
+            </Text>
+            <Pressable style={styles.callCancel} onPress={cancelOutgoingCall}>
+              <Text style={styles.callCancelText}>Cancel Call</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -605,4 +710,45 @@ const styles = StyleSheet.create({
     marginRight: 8,
     backgroundColor: colors.brandSoft,
   },
+  callBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'flex-end',
+    padding: 16,
+  },
+  callCard: {
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    padding: 28,
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  callAvatar: { width: 112, height: 112, borderRadius: 56, marginBottom: 16 },
+  callAvatarFallback: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    marginBottom: 16,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  callInitial: { color: '#fff', fontSize: 40, fontWeight: '800' },
+  callName: { fontSize: 22, fontWeight: '800', color: colors.text },
+  callType: { marginTop: 6, color: colors.muted, fontWeight: '600' },
+  callDots: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 12 },
+  callDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#EAB308' },
+  callDotA: { opacity: 1 },
+  callDotB: { opacity: 0.7 },
+  callDotC: { opacity: 0.45 },
+  callWait: { color: colors.muted, textAlign: 'center', marginBottom: 20, fontSize: 14 },
+  callCancel: {
+    backgroundColor: '#EF4444',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    minWidth: '80%',
+    alignItems: 'center',
+  },
+  callCancelText: { color: '#fff', fontWeight: '800', fontSize: 15 },
 });

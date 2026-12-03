@@ -174,7 +174,7 @@ function AppNavigator({ needsCompleteProfile }: { needsCompleteProfile: boolean 
       <AppStack.Screen
         name="CompleteProfile"
         component={CompleteProfileScreen}
-        options={{ title: 'Complete profile', headerBackVisible: !needsCompleteProfile }}
+        options={{ title: 'Complete profile' }}
       />
       <AppStack.Screen name="MainTabs" component={GuardedMainTabs} options={{ headerShown: false }} />
       <AppStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />

@@ -9,6 +9,7 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api/client';
@@ -18,12 +19,15 @@ import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors, radii } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import type { AppStackParamList } from '../navigation/types';
+import { photoUrl } from '../types';
+import { ensureCanOpenChat, ensureCanSendEmailAccess } from '../utils/creditsAccess';
 
 type TabKey = 'chats' | 'emails' | 'requests';
 
 type InboxContact = {
   userId: string;
   firstName: string;
+  avatar?: string | null;
   lastMessagePreview: string;
   unreadCount: number;
   isAiCompanion: boolean;
@@ -89,13 +93,40 @@ function mapConversation(conv: any, myUserId?: string): InboxContact | null {
   return {
     userId,
     firstName,
+    avatar: photoUrl(profile) || photoUrl(otherUser) || null,
     lastMessagePreview: preview,
     unreadCount: Number(conv?.unreadCount || 0),
     isAiCompanion: Boolean(
-      otherUser?.isAiCompanion || profile?.isAiCompanion || otherUser?.userType === 'ai_companion'
+      otherUser?.isAiCompanion ||
+        profile?.isAiCompanion ||
+        otherUser?.userType === 'ai_companion' ||
+        conv?.isAiCompanion
     ),
     lastMessageAt,
   };
+}
+
+function PeerAvatar({ uri, name, size = 44 }: { uri?: string | null; name: string; size?: number }) {
+  const radius = size / 2;
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width: size, height: size, borderRadius: radius, backgroundColor: colors.brandSoft }}
+        contentFit="cover"
+      />
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: radius },
+      ]}
+    >
+      <Text style={styles.avatarText}>{name?.[0]?.toUpperCase() || '?'}</Text>
+    </View>
+  );
 }
 
 export function InboxScreen() {
@@ -149,7 +180,7 @@ export function InboxScreen() {
         message: r.firstMessage || r.content || r.message || 'New message',
         sourceType: r.sourceType || 'chat',
         emailMessageId: r.relatedMessageId || null,
-        avatar: profile?.photos?.[0]?.url || null,
+        avatar: photoUrl(profile) || null,
       };
     });
     setRequests(mapped);
@@ -232,7 +263,15 @@ export function InboxScreen() {
         else navigation.getParent()?.navigate('MainTabs', { screen: 'Emails' });
       } else {
         const senderId = String(data?.senderId || item.senderId);
-        navigation.navigate('Chat', { userId: senderId, name: item.name });
+        if (!(await ensureCanOpenChat(navigation, { receiverId: senderId }))) {
+          loadRequests();
+          return;
+        }
+        navigation.navigate('Chat', {
+          userId: senderId,
+          name: item.name,
+          avatar: item.avatar,
+        });
       }
       loadRequests();
     } catch (e: any) {
@@ -298,7 +337,13 @@ export function InboxScreen() {
               </Text>
             </Pressable>
           ))}
-          <Pressable style={styles.composeBtn} onPress={() => navigation.navigate('ComposeEmail')}>
+          <Pressable
+            style={styles.composeBtn}
+            onPress={async () => {
+              if (!(await ensureCanSendEmailAccess(navigation))) return;
+              navigation.navigate('ComposeEmail');
+            }}
+          >
             <AppIcon name="pencil" size={12} color="#fff" />
             <Text style={styles.composeText}>Compose</Text>
           </Pressable>
@@ -325,17 +370,24 @@ export function InboxScreen() {
           renderItem={({ item }) => (
             <Pressable
               style={styles.row}
-              onPress={() =>
+              onPress={async () => {
+                if (
+                  !(await ensureCanOpenChat(navigation, {
+                    receiverId: item.userId,
+                    skipForAi: item.isAiCompanion,
+                  }))
+                ) {
+                  return;
+                }
                 navigation.navigate('Chat', {
                   userId: item.userId,
                   name: item.firstName,
+                  avatar: item.avatar,
                   isAiCompanion: item.isAiCompanion,
-                })
-              }
+                });
+              }}
             >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{item.firstName[0]?.toUpperCase() || '?'}</Text>
-              </View>
+              <PeerAvatar uri={item.avatar} name={item.firstName} />
               <View style={{ flex: 1 }}>
                 <View style={styles.nameRow}>
                   <Text style={styles.name}>{item.firstName}</Text>
@@ -403,9 +455,7 @@ export function InboxScreen() {
           renderItem={({ item }) => (
             <View style={styles.requestCard}>
               <View style={styles.requestTop}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{item.name[0]?.toUpperCase() || '?'}</Text>
-                </View>
+                <PeerAvatar uri={item.avatar} name={item.name} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{item.name}</Text>
                   <Text style={styles.preview} numberOfLines={2}>
