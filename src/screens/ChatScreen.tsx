@@ -495,7 +495,7 @@ export function ChatScreen({ route, navigation }: Props) {
         inverted
         data={[...messages].reverse()}
         keyExtractor={(item, index) => String(item.id || index)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingHorizontal: layout.pad }]}
         renderItem={({ item }) => {
           const mine = String(item.sender) === String(user?.id);
           const suggest = item.attachments?.kind === 'gift_suggestion';

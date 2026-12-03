@@ -1,16 +1,24 @@
 import { io, type Socket } from 'socket.io-client';
-import { API_BASE_URL } from '../config';
+import { getApiBaseUrl } from '../config';
 import { getToken } from './client';
 
 let socket: Socket | null = null;
+let socketBaseUrl: string | null = null;
 
-/** Shared Socket.IO client — same server as dating frontend. */
+/** Shared Socket.IO client — same host as active API (follows CRM DB mode). */
 export async function getAppSocket(): Promise<Socket> {
+  const base = getApiBaseUrl();
+  const token = await getToken();
+
+  if (socket && socketBaseUrl !== base) {
+    disconnectAppSocket();
+  }
+
   if (socket?.connected) return socket;
 
-  const token = await getToken();
   if (!socket) {
-    socket = io(API_BASE_URL, {
+    socketBaseUrl = base;
+    socket = io(base, {
       transports: ['websocket', 'polling'],
       autoConnect: false,
       auth: token ? { token } : undefined,
@@ -38,4 +46,5 @@ export function disconnectAppSocket() {
   socket.removeAllListeners();
   socket.disconnect();
   socket = null;
+  socketBaseUrl = null;
 }

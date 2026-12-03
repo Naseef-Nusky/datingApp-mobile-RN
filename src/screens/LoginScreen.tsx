@@ -15,10 +15,11 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { AppleSignInButton } from '../components/AppleSignInButton';
 import { api } from '../api/client';
-import { API_BASE_URL, toMobileApiPath } from '../config';
+import { getApiBaseUrl, toMobileApiPath } from '../config';
 import type { AuthStackParamList } from '../navigation/types';
 import { Logo } from '../components/Logo';
 import { BrandButton } from '../components/BrandButton';
+import { PasswordInput } from '../components/PasswordInput';
 import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors } from '../theme';
 
@@ -45,7 +46,7 @@ export function LoginScreen({ navigation }: Props) {
 
   const google = async () => {
     // Browser returns via deep link → GoogleCallback (token / email). Do not navigate with empty params.
-    const url = `${API_BASE_URL}${toMobileApiPath('/api/auth/google')}?platform=mobile`;
+    const url = `${getApiBaseUrl()}${toMobileApiPath('/api/auth/google')}?platform=mobile`;
     await WebBrowser.openBrowserAsync(url);
   };
 
@@ -79,21 +80,41 @@ export function LoginScreen({ navigation }: Props) {
       style={[styles.root, { paddingHorizontal: layout.pad }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={[styles.card, { maxWidth: Math.min(layout.maxWidth, 440), width: '100%', alignSelf: 'center' }]}>
-        <Logo height={layout.isCompact ? 40 : 44} style={styles.logo} />
-        <Text style={[styles.brand, { fontSize: layout.font.title }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            width: '100%',
+            maxWidth: 560,
+            alignSelf: 'center',
+            paddingHorizontal: layout.isCompact ? 16 : 20,
+          },
+        ]}
+      >
+        <Logo height={layout.isCompact ? 40 : layout.isTablet ? 56 : 44} style={styles.logo} />
+        <Text
+          style={[
+            styles.brand,
+            { fontSize: layout.font.title, lineHeight: layout.line.title },
+          ]}
+        >
           {forgotMode
             ? t('auth.forgotPassword', 'Forgot password')
             : t('pages.login.title', 'Sign in')}
         </Text>
-        <Text style={styles.sub}>
+        <Text
+          style={[
+            styles.sub,
+            { fontSize: layout.font.sm, lineHeight: layout.line.sm },
+          ]}
+        >
           {forgotMode
             ? t('auth.forgotPasswordHint', 'Enter your email and we’ll send a reset link.')
             : t('pages.login.subtitle', 'Password login for Vantage Dating')}
         </Text>
 
         <TextInput
-          style={styles.input}
+          style={[styles.input, { fontSize: layout.font.md, paddingVertical: layout.isTablet ? 14 : 12 }]}
           autoCapitalize="none"
           keyboardType="email-address"
           placeholder={t('pages.login.email', 'Email')}
@@ -102,17 +123,15 @@ export function LoginScreen({ navigation }: Props) {
           onChangeText={setEmail}
         />
         {!forgotMode ? (
-          <TextInput
-            style={styles.input}
-            secureTextEntry
+          <PasswordInput
+            inputStyle={{ fontSize: layout.font.md, paddingVertical: layout.isTablet ? 14 : 12 }}
             placeholder={t('pages.login.password', 'Password')}
-            placeholderTextColor={colors.muted}
             value={password}
             onChangeText={setPassword}
           />
         ) : null}
 
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!error && <Text style={[styles.error, { fontSize: layout.font.sm }]}>{error}</Text>}
 
         {forgotMode ? (
           <>
@@ -122,7 +141,7 @@ export function LoginScreen({ navigation }: Props) {
               busy={forgotBusy}
             />
             <Pressable onPress={() => { setForgotMode(false); setError(''); }}>
-              <Text style={styles.link}>{t('common.back', 'Back')}</Text>
+              <Text style={[styles.link, { fontSize: layout.font.md }]}>{t('common.back', 'Back')}</Text>
             </Pressable>
           </>
         ) : (
@@ -130,7 +149,9 @@ export function LoginScreen({ navigation }: Props) {
             <BrandButton title={t('pages.login.submit', 'Sign in')} onPress={onSubmit} busy={busy} />
 
             <Pressable onPress={() => { setForgotMode(true); setError(''); }}>
-              <Text style={styles.link}>{t('auth.forgotPassword', 'Forgot password?')}</Text>
+              <Text style={[styles.link, { fontSize: layout.font.md }]}>
+                {t('auth.forgotPassword', 'Forgot password?')}
+              </Text>
             </Pressable>
 
             <BrandButton
@@ -142,13 +163,19 @@ export function LoginScreen({ navigation }: Props) {
             <AppleSignInButton onError={setError} />
 
             <Pressable onPress={() => navigation.navigate('SignupEmail')}>
-              <Text style={styles.link}>{t('landing.signInWithoutPassword', 'Email login link')}</Text>
+              <Text style={[styles.link, { fontSize: layout.font.md }]}>
+                {t('landing.signInWithoutPassword', 'Email login link')}
+              </Text>
             </Pressable>
             <Pressable onPress={() => navigation.navigate('Register')}>
-              <Text style={styles.link}>{t('auth.createAccount', 'Create account')}</Text>
+              <Text style={[styles.link, { fontSize: layout.font.md }]}>
+                {t('auth.createAccount', 'Create account')}
+              </Text>
             </Pressable>
             <Pressable onPress={() => navigation.navigate('Welcome')}>
-              <Text style={styles.linkMuted}>{t('common.back', 'Back')}</Text>
+              <Text style={[styles.linkMuted, { fontSize: layout.font.sm }]}>
+                {t('common.back', 'Back')}
+              </Text>
             </Pressable>
           </>
         )}
@@ -168,7 +195,7 @@ const styles = StyleSheet.create({
   },
   logo: { marginBottom: 12 },
   brand: { fontWeight: '800', color: colors.text, textAlign: 'center' },
-  sub: { marginTop: 6, marginBottom: 20, color: colors.muted, fontSize: 13, textAlign: 'center' },
+  sub: { marginTop: 6, marginBottom: 20, color: colors.muted, textAlign: 'center' },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -176,11 +203,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     marginBottom: 10,
-    fontSize: 15,
     color: colors.text,
     backgroundColor: '#fff',
   },
-  error: { color: colors.danger, marginBottom: 10, fontSize: 13 },
+  error: { color: colors.danger, marginBottom: 10 },
   secondary: { marginTop: 10 },
   link: { marginTop: 14, textAlign: 'center', color: colors.brand, fontWeight: '600' },
   linkMuted: { marginTop: 10, textAlign: 'center', color: colors.muted },

@@ -16,6 +16,8 @@ import { useAuth } from '../context/AuthContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
 import { SelectField } from '../components/SelectField';
 import { BrandButton } from '../components/BrandButton';
+import { PasswordInput } from '../components/PasswordInput';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors, radii, spacing } from '../theme';
 import { hasActiveSubscription } from '../utils/subscription';
 
@@ -40,6 +42,7 @@ type SettingsPayload = {
 };
 
 export function SettingsScreen() {
+  const layout = useResponsiveLayout();
   const { user, refreshMe, logout } = useAuth();
   const { t, language: appLanguage, changeLanguage } = useLanguage();
   const [accountBusy, setAccountBusy] = useState(false);
@@ -274,7 +277,7 @@ export function SettingsScreen() {
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, layout.contentStyle]}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.brand} />}
     >
@@ -342,13 +345,11 @@ export function SettingsScreen() {
       </View>
 
       <Text style={styles.section}>Change password</Text>
-      <TextInput
-        style={styles.input}
+      <PasswordInput
+        containerStyle={{ borderRadius: radii.md, backgroundColor: colors.card }}
         value={newPassword}
         onChangeText={setNewPassword}
-        secureTextEntry
         placeholder="New password (min 6)"
-        placeholderTextColor={colors.muted}
       />
       <BrandButton title="Update password" onPress={changePassword} busy={saving} />
 
@@ -440,7 +441,7 @@ const styles = StyleSheet.create({
   manageLabel: { color: colors.text, fontWeight: '600' },
   manageHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.screen, paddingBottom: 48 },
+  content: { paddingTop: spacing.screen, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   section: {
     color: colors.muted,

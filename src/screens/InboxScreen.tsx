@@ -295,9 +295,6 @@ export function InboxScreen() {
 
   const listPad = {
     paddingBottom: layout.tabBarHeight + 12,
-    maxWidth: layout.isTablet ? layout.maxWidth : undefined,
-    width: layout.isTablet ? ('100%' as const) : undefined,
-    alignSelf: layout.isTablet ? ('center' as const) : undefined,
   };
 
   return (

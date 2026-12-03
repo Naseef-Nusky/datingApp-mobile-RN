@@ -138,9 +138,6 @@ export function DiscoverScreen() {
           paddingHorizontal: layout.pad,
           paddingTop: layout.space(10),
           paddingBottom: layout.tabBarHeight + 16,
-          maxWidth: layout.isTablet ? layout.maxWidth + layout.pad * 2 : undefined,
-          alignSelf: layout.isTablet ? 'center' : undefined,
-          width: layout.isTablet ? '100%' : undefined,
         }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.brand} />}
         ListEmptyComponent={

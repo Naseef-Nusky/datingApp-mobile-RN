@@ -29,9 +29,7 @@ export function Screen({ children, scroll, tabSafe, style, contentStyle }: Props
     {
       paddingHorizontal: layout.pad,
       paddingBottom: bottomPad,
-      maxWidth: layout.maxWidth,
       width: '100%' as const,
-      alignSelf: 'center' as const,
     },
     contentStyle,
   ];
@@ -51,9 +49,7 @@ export function Screen({ children, scroll, tabSafe, style, contentStyle }: Props
 
   return (
     <View style={[styles.root, styles.fill, { paddingHorizontal: layout.pad }, style]}>
-      <View style={{ flex: 1, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' }}>
-        {children}
-      </View>
+      <View style={{ flex: 1, width: '100%' }}>{children}</View>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
-import { API_BASE_URL, toMobileApiPath } from '../config';
+import { getApiBaseUrl, toMobileApiPath } from '../config';
 
 const TOKEN_KEY = 'vantage_auth_token';
 
@@ -21,11 +21,13 @@ export async function setToken(token: string | null) {
 }
 
 export const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getApiBaseUrl(),
   timeout: 30000,
 });
 
 api.interceptors.request.use(async (config) => {
+  // Always use current CRM-selected host (common website vs mobile worker)
+  config.baseURL = getApiBaseUrl();
   if (config.url) {
     config.url = toMobileApiPath(config.url.startsWith('/') ? config.url : `/${config.url}`);
   }

@@ -414,17 +414,7 @@ export function ProfileScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <View
-        style={[
-          styles.body,
-          {
-            paddingHorizontal: layout.pad,
-            maxWidth: layout.maxWidth,
-            width: '100%',
-            alignSelf: 'center',
-          },
-        ]}
-      >
+      <View style={[styles.body, { paddingHorizontal: layout.pad, width: '100%' }]}>
         <View style={styles.topRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.nameRow}>

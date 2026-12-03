@@ -34,6 +34,7 @@ import {
   toOptions,
 } from '../utils/browseFilters';
 import { chooseImageSource, type ChatUploadFile } from '../utils/chatMedia';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors, radii } from '../theme';
 
 type PhotoItem = string | { url?: string; isPublic?: boolean };
@@ -84,6 +85,7 @@ function toggle(list: string[], v: string) {
 }
 
 export function MyProfileScreen() {
+  const layout = useResponsiveLayout();
   const { user, refreshMe } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -405,7 +407,13 @@ export function MyProfileScreen() {
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingHorizontal: layout.pad,
+          paddingBottom: 48 + Math.max(layout.insets.bottom, 0),
+        },
+      ]}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.brand} />}
     >
@@ -836,7 +844,7 @@ const styles = StyleSheet.create({
   productBtnRemove: { backgroundColor: colors.brandSoft },
   productBtnText: { color: colors.white, fontWeight: '700', fontSize: 12 },
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 48 },
+  content: { paddingTop: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: 220, borderRadius: 14, backgroundColor: '#DDD' },
   fallback: { alignItems: 'center', justifyContent: 'center' },

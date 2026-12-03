@@ -262,9 +262,7 @@ export function ComposeEmailScreen({ route, navigation }: Props) {
           styles.content,
           {
             paddingHorizontal: layout.pad,
-            maxWidth: layout.isTablet ? layout.maxWidth : undefined,
-            width: layout.isTablet ? '100%' : undefined,
-            alignSelf: layout.isTablet ? 'center' : undefined,
+            width: '100%',
           },
         ]}
         keyboardShouldPersistTaps="handled"

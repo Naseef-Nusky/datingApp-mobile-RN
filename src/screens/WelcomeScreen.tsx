@@ -34,15 +34,29 @@ export function WelcomeScreen({ navigation }: Props) {
         style={[
           styles.card,
           {
-            maxWidth: Math.min(layout.maxWidth, 440),
             width: '100%',
-            padding: layout.isCompact ? 20 : 28,
+            maxWidth: 560,
+            alignSelf: 'center',
+            paddingHorizontal: layout.isCompact ? 20 : 28,
+            paddingVertical: layout.isCompact ? 20 : 28,
           },
         ]}
       >
-        <Logo height={layout.isCompact ? 44 : layout.isTablet ? 64 : 56} style={styles.logo} />
-        <Text style={[styles.headline, { fontSize: layout.font.xl }]}>{t('landing.globalDating', 'Worldwide Online Dating')}</Text>
-        <Text style={[styles.tag, { fontSize: layout.font.md }]}>
+        <Logo height={layout.isCompact ? 44 : layout.isTablet ? 72 : 56} style={styles.logo} />
+        <Text
+          style={[
+            styles.headline,
+            { fontSize: layout.font.hero, lineHeight: layout.line.hero },
+          ]}
+        >
+          {t('landing.globalDating', 'Worldwide Online Dating')}
+        </Text>
+        <Text
+          style={[
+            styles.tag,
+            { fontSize: layout.font.md, lineHeight: layout.line.md },
+          ]}
+        >
           {t('landing.globalDatingSub', 'Connect virtually with like-minded people across the globe.')}
         </Text>
 
@@ -56,10 +70,12 @@ export function WelcomeScreen({ navigation }: Props) {
         />
 
         <Pressable onPress={() => navigation.navigate('Register')}>
-          <Text style={[styles.link, { fontSize: layout.font.md }]}>{t('auth.createAccount', 'Create account')}</Text>
+          <Text style={[styles.link, { fontSize: layout.font.lg }]}>
+            {t('auth.createAccount', 'Create account')}
+          </Text>
         </Pressable>
 
-        <Text style={[styles.legal, { fontSize: layout.font.sm }]}>
+        <Text style={[styles.legal, { fontSize: layout.font.sm, lineHeight: layout.line.sm }]}>
           By continuing you agree to our{' '}
           <Text style={styles.legalLink} onPress={() => navigation.navigate('Terms')}>
             Terms & Conditions
@@ -76,10 +92,12 @@ export function WelcomeScreen({ navigation }: Props) {
         </Text>
 
         <Pressable onPress={() => navigation.navigate('Help')}>
-          <Text style={[styles.linkMuted, { fontSize: layout.font.sm }]}>{t('nav.helpCenter', 'Help & policies')}</Text>
+          <Text style={[styles.linkMuted, { fontSize: layout.font.sm }]}>
+            {t('nav.helpCenter', 'Help & policies')}
+          </Text>
         </Pressable>
       </View>
-      <View style={[styles.accentBar, { maxWidth: Math.min(layout.maxWidth, 280), width: '70%' }]}>
+      <View style={[styles.accentBar, { maxWidth: 360, width: '70%', alignSelf: 'center' }]}>
         <LinearGradient
           colors={[...brandGradient.colors]}
           start={brandGradient.start}
@@ -117,7 +135,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     color: colors.muted,
     textAlign: 'center',
-    lineHeight: 22,
   },
   secondary: { marginTop: 12 },
   link: {
@@ -131,7 +148,6 @@ const styles = StyleSheet.create({
   legal: {
     color: colors.muted,
     textAlign: 'center',
-    lineHeight: 18,
     marginTop: 16,
     marginBottom: 8,
   },

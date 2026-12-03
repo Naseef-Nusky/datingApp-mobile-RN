@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon, type AppIconName } from './AppIcon';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { brandGradient, colors, radii } from '../theme';
 
 type Props = PressableProps & {
@@ -29,20 +30,31 @@ export function BrandButton({
   disabled,
   ...rest
 }: Props) {
+  const layout = useResponsiveLayout();
+  const labelSize = layout.font.md;
+  const minH = layout.isTablet ? 54 : 48;
+  const padV = layout.isTablet ? 16 : 14;
+  const iconSize = layout.isTablet ? 17 : 15;
+
   if (variant === 'secondary') {
     return (
       <Pressable
         accessibilityRole="button"
         disabled={disabled || busy}
-        style={({ pressed }) => [styles.secondary, pressed && styles.pressed, style]}
+        style={({ pressed }) => [
+          styles.secondary,
+          { minHeight: minH, paddingVertical: padV },
+          pressed && styles.pressed,
+          style,
+        ]}
         {...rest}
       >
         {busy ? (
           <ActivityIndicator color={colors.brand} />
         ) : (
           <View style={styles.row}>
-            {icon ? <AppIcon name={icon} size={15} color={colors.brand} /> : null}
-            <Text style={styles.secondaryLabel}>{title}</Text>
+            {icon ? <AppIcon name={icon} size={iconSize} color={colors.brand} /> : null}
+            <Text style={[styles.secondaryLabel, { fontSize: labelSize }]}>{title}</Text>
           </View>
         )}
       </Pressable>
@@ -54,15 +66,20 @@ export function BrandButton({
       <Pressable
         accessibilityRole="button"
         disabled={disabled || busy}
-        style={({ pressed }) => [styles.danger, pressed && styles.pressed, style]}
+        style={({ pressed }) => [
+          styles.danger,
+          { minHeight: minH, paddingVertical: padV },
+          pressed && styles.pressed,
+          style,
+        ]}
         {...rest}
       >
         {busy ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <View style={styles.row}>
-            {icon ? <AppIcon name={icon} size={15} color="#fff" /> : null}
-            <Text style={styles.label}>{title}</Text>
+            {icon ? <AppIcon name={icon} size={iconSize} color="#fff" /> : null}
+            <Text style={[styles.label, { fontSize: labelSize }]}>{title}</Text>
           </View>
         )}
       </Pressable>
@@ -80,14 +97,14 @@ export function BrandButton({
         colors={[...brandGradient.colors]}
         start={brandGradient.start}
         end={brandGradient.end}
-        style={styles.grad}
+        style={[styles.grad, { minHeight: minH, paddingVertical: padV }]}
       >
         {busy ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <View style={styles.row}>
-            {icon ? <AppIcon name={icon} size={15} color="#fff" /> : null}
-            <Text style={styles.label}>{title}</Text>
+            {icon ? <AppIcon name={icon} size={iconSize} color="#fff" /> : null}
+            <Text style={[styles.label, { fontSize: labelSize }]}>{title}</Text>
           </View>
         )}
       </LinearGradient>
@@ -99,30 +116,24 @@ const styles = StyleSheet.create({
   press: { borderRadius: radii.md, overflow: 'hidden' },
   pressed: { opacity: 0.9 },
   grad: {
-    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  label: { color: '#fff', fontWeight: '700' },
   secondary: {
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
-    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
   },
-  secondaryLabel: { color: colors.text, fontWeight: '600', fontSize: 15 },
+  secondaryLabel: { color: colors.text, fontWeight: '600' },
   danger: {
     borderRadius: radii.md,
     backgroundColor: colors.brandDark,
-    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
   },
 });

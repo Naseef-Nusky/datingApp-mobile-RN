@@ -18,7 +18,9 @@ import { useAuth } from '../context/AuthContext';
 import type { Profile } from '../types';
 import { BrandButton } from './BrandButton';
 import { GenderPicker } from './GenderPicker';
+import { PasswordInput } from './PasswordInput';
 import { SelectField } from './SelectField';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { colors, radii } from '../theme';
 
 const REQUIRED_GALLERY_PHOTOS = 2;
@@ -125,6 +127,7 @@ export function RegistrationWizard({
   onGoLogin,
   onBackFromStart,
 }: Props) {
+  const layout = useResponsiveLayout();
   const { loginWithToken, refreshMe, logout } = useAuth();
   const [step, setStep] = useState(completeProfileOnly ? 1 : 0);
   const [form, setForm] = useState(() =>
@@ -575,11 +578,9 @@ export function RegistrationWizard({
             {checkingEmail && <Text style={styles.hint}>Checking email availability…</Text>}
 
             <Text style={styles.fieldLabel}>Password (min 6 characters)</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              containerStyle={{ borderRadius: radii.md, marginBottom: 8 }}
               placeholder="Create a password"
-              placeholderTextColor={colors.muted}
-              secureTextEntry
               value={form.password}
               onChangeText={(v) => setField('password', v)}
             />
@@ -717,10 +718,17 @@ export function RegistrationWizard({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: layout.pad,
+            paddingBottom: 40 + Math.max(layout.insets.bottom, 0),
+            width: '100%',
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>{stepTitle}</Text>
+        <Text style={[styles.title, { fontSize: layout.font.title }]}>{stepTitle}</Text>
 
         <View style={styles.dots}>
           {dots.map((d) => (
@@ -770,7 +778,7 @@ export function RegistrationWizard({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: 20, paddingBottom: 40 },
+  scroll: { paddingTop: 20, flexGrow: 1 },
   title: {
     fontSize: 26,
     fontWeight: '800',

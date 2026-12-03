@@ -242,9 +242,7 @@ export function AccountScreen() {
         {
           paddingHorizontal: layout.pad,
           paddingBottom: layout.tabBarHeight + 24,
-          maxWidth: layout.maxWidth,
           width: '100%',
-          alignSelf: 'center',
         },
       ]}
       refreshControl={
