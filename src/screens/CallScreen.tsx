@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { IRtcEngine } from 'react-native-agora';
+import { requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
+import * as ImagePicker from 'expo-image-picker';
 import { api } from '../api/client';
 import { getAppSocket, joinUserRoom } from '../api/socket';
 import { useAuth } from '../context/AuthContext';
@@ -34,11 +36,29 @@ function loadAgora(): typeof import('react-native-agora') | null {
 }
 
 async function ensureMediaPermissions(video: boolean) {
-  if (Platform.OS !== 'android') return true;
-  const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
-  if (video) wanted.push(PermissionsAndroid.PERMISSIONS.CAMERA);
-  const res = await PermissionsAndroid.requestMultiple(wanted);
-  return wanted.every((p) => res[p] === PermissionsAndroid.RESULTS.GRANTED);
+  if (Platform.OS === 'android') {
+    const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+    if (video) wanted.push(PermissionsAndroid.PERMISSIONS.CAMERA);
+    const res = await PermissionsAndroid.requestMultiple(wanted);
+    return wanted.every((p) => res[p] === PermissionsAndroid.RESULTS.GRANTED);
+  }
+
+  // iOS: previously skipped prompts and relied on Agora — request explicitly first.
+  const mic = await requestRecordingPermissionsAsync();
+  if (!mic.granted) return false;
+  if (video) {
+    const cam = await ImagePicker.requestCameraPermissionsAsync();
+    if (!cam.granted) return false;
+  }
+  try {
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      allowsRecording: true,
+    });
+  } catch {
+    /* non-fatal */
+  }
+  return true;
 }
 
 /**

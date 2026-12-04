@@ -2,35 +2,39 @@
   "expo": {
     "name": "Vantage Dating",
     "slug": "vantage-dating-rn",
-    "version": "1.0.0",
+    "version": "2.0.1",
     "orientation": "portrait",
-    "icon": "./assets/brand/logo.png",
+    "icon": "./assets/brand/app-icon.png",
     "userInterfaceStyle": "light",
     "scheme": "com.vantagedating.app",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vantagedating.app.rn",
+      "bundleIdentifier": "com.vantagedating.app",
+      "buildNumber": "3",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Vantage Dating needs photo access so you can upload profile pictures and share photos in chat.",
         "NSMicrophoneUsageDescription": "Vantage Dating needs microphone access for voice messages and voice/video calls.",
-        "NSCameraUsageDescription": "Vantage Dating needs camera access for profile photos, chat, stories, and video calls."
+        "NSCameraUsageDescription": "Vantage Dating needs camera access for profile photos, chat, stories, and video calls.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.vantagedating.app.rn",
+      "package": "com.vantagedating.app",
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "CAMERA",
-        "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS",
-        "INTERNET",
-        "BLUETOOTH",
-        "BLUETOOTH_CONNECT"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.INTERNET",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#5A2D8A",
-        "foregroundImage": "./assets/brand/logo-transparent.png"
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/brand/app-icon.png"
       },
       "intentFilters": [
         {
@@ -46,7 +50,10 @@
               "scheme": "com.vantagedating.app"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -85,6 +92,11 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ef88ca3f-b224-43f1-8404-26cd0ff05e3e"
+      }
+    }
   }
 }
